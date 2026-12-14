@@ -16,7 +16,7 @@ LOOK:    the figures of the repo, nothing else: ink ground #0D0D0D, dark nodes #
 OBJECTS: the garment as a tech-pack flat (outline and stitching, no fill); the hang tag with SKU;
          front and back photos; the item record DT-XX-0001 with the field families of chapter 3,
          each with its owner and a mark (red: a person, outlined: a model, solid: code);
-         actor nodes on the right (catalogue form, Drive, photo services, R2, Control Tower,
+         actor nodes on the right (catalogue form, Drive, photo services, R2, Review app,
          AI gateway, Compose_Vinted_Texts, Vinted export, browser extension, pricing engine,
          Airtable automation); the listing card; the SOLD stamp.
 LAYOUT:  title block top left, fixed; caption and components top right; item panel x 56-292;
@@ -33,7 +33,7 @@ SHOTS:
   1 RAW_WAITING    the tag drops on the shirt; a person types the identity fields      Catalogued once, tracked by SKU
   2 RAW_PROCESSED  front and back photos; Drive links them by SKU                       Photos matched to the SKU
   3 AI_GENERATED   edited photo beside the raw one; photo services hand over to R2      Edited and checked, raw kept
-  4 LISTING_READY  a person approves the photos in the Control Tower                    A person approves the photos
+  4 LISTING_READY  a person approves the photos in the review app                    A person approves the photos
   5 LISTING_READY  the vision frame moves from front to back; decade, style, aesthetic,
                    silhouette fly from the photo into the record; "grunge" is struck out
                    (not in the vocabulary) and drops                                     The AI reads the photos

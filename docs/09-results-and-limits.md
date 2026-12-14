@@ -1,4 +1,7 @@
-<img src="../assets/chapter-09.svg" alt="Chapter 9: Results and limits" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="../assets/chapter-09-light.svg">
+  <img src="../assets/chapter-09-dark.svg" alt="Chapter 9: Results and limits" width="100%">
+</picture>
 
 <sub>🏠 [Index](../README.md) · ← [8. How I build it](08-how-i-build.md)</sub>
 
@@ -23,11 +26,11 @@
 
 ## Limits
 
-- **The system evolved, and parts were retired.** The first pipeline (a unified processor and an image generator chained by triggers) is no longer running; its contracts remain in the private repository as history. Photo generation moved to on-demand orders from the Control Tower.
+- **The system evolved, and parts were retired.** The first pipeline (a unified processor and an image generator chained by triggers) is no longer running; its contracts remain in the private repository as history. Photo generation moved to on-demand orders from the review app.
 - **Some pieces are not proven at volume.** Measurement from photos is a prototype; the new photo-to-listing flow runs on the sandbox base.
 - **Documentation drifts.** I track the divergences between the repository and the live system explicitly, but the tracking itself has to be kept up.
-- **One person.** The design reduces the load on one operator; it has not yet been tested with a team, although the Control Tower already has roles per team member.
+- **One person.** The design reduces the load on one operator; it has not yet been tested with a team, although the review app already has roles per team member.
 
 ## What this repository leaves out
 
-The production repository, the Airtable base, the Control Tower code and the private services. The two workflows in the appendix are real production exports with identifiers removed and some business rules shortened.
+The production repository, the Airtable base, the review app code and the private services. The two workflows in the appendix are real production exports with identifiers removed and some business rules shortened.

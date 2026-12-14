@@ -35,7 +35,7 @@ FAMILIES = [("Identity", "catalogue form", "person"), ("Photos", "photo pipeline
 # caption, components, state, panel, family opened, {field: value}, actors
 # actor = (name, sub, kind, wire label, red); a label starting with ^ hands over to the node below
 SCENES = [
-    ("Catalogued once, tracked by SKU", "Control Tower catalogue form", 0, "tag", "Identity",
+    ("Catalogued once, tracked by SKU", "Review app catalogue form", 0, "tag", "Identity",
      {"category": "T-shirt", "size on label": "L", "condition": "#46", "start price": "#38"},
      [("Catalogue form", "a person types", "focal", "identity, prices", True)]),
     ("Photos matched to the SKU", "Google Drive", 1, "shots", "Photos",
@@ -43,8 +43,8 @@ SCENES = [
     ("Edited and checked, raw kept", "photo editing service · image model · R2", 2, "edited", "Photos",
      {"edited": "#90", "quality check": "pending"},
      [("Photo services", "editing, quality gate", "node", "^versions", False), ("Cloudflare R2", "edited images", "store", "photos on R2", False)]),
-    ("A person approves the photos", "Control Tower", 3, "edited", "Photos",
-     {"quality check": "approved"}, [("Control Tower", "a person approves", "focal", "approved", True)]),
+    ("A person approves the photos", "Review app", 3, "edited", "Photos",
+     {"quality check": "approved"}, [("Review app", "a person approves", "focal", "approved", True)]),
     ("The AI reads the photos", "semantic labeller · n8n · Gemini vision", 3, "look", "Semantic layer",
      {"decade": "1990s", "style": "casual", "aesthetic": "90s streetwear", "silhouette": "boxy"},
      [("AI gateway", ("vision, closed", "vocabulary only"), "node", "tags", False)]),
@@ -53,10 +53,10 @@ SCENES = [
      [("Compose_Vinted_Texts", ("same input,", "same text"), "node", "title, text", False)]),
     ("Listed on Vinted", "Vinted export · R2", 4, "listing", "Publication",
      {"published": "yes", "listed date": "#60"}, [("Vinted export", "listing file", "node", "published", False)]),
-    ("Prices are proposed, people decide", "browser extension · pricing engine · Control Tower", 4, "signals", "Pricing",
+    ("Prices are proposed, people decide", "browser extension · pricing engine · Review app", 4, "signals", "Pricing",
      {"proposal": "approved"},
      [("Browser extension", "views, likes", "node", "signals", False), ("Pricing engine", "daily 06:00", "node", "^proposal", False),
-      ("Control Tower", "a person approves", "focal", "approved", True)]),
+      ("Review app", "a person approves", "focal", "approved", True)]),
     ("Sold, next stop: packing", "Airtable automation", 5, "sold", "Logistics",
      {"logistics": "to pack"}, [("Airtable automation", "sale row created", "node", "sold", False)]),
 ]

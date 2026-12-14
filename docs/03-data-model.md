@@ -1,4 +1,7 @@
-<img src="../assets/chapter-03.svg" alt="Chapter 3: Data model" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="../assets/chapter-03-light.svg">
+  <img src="../assets/chapter-03-dark.svg" alt="Chapter 3: Data model" width="100%">
+</picture>
 
 <sub>🏠 [Index](../README.md) · ← [2. Architecture](02-architecture.md) · → [4. Item lifecycle](04-item-lifecycle.md)</sub>
 
@@ -10,16 +13,16 @@ The base is in Italian, the language the business runs in, so table names are It
 
 | Table | What one row is | Written by |
 |---|---|---|
-| `INVENTARIO` | One physical item, its data, photos, texts, state and price history | Control Tower, workflows, Airtable automations |
-| `CATALOGO` | An item photographed with the new photo-to-listing pipeline: a draft from the iPhone app, confirmed by a person. It is the home of new items, separate from the historical `INVENTARIO`; its export is still being built | iPhone app via n8n, Control Tower |
-| `CONTABILITÀ` | A sale, a return or another ledger entry, with fees computed by formula | Control Tower sale form |
+| `INVENTARIO` | One physical item, its data, photos, texts, state and price history | Review app, workflows, Airtable automations |
+| `CATALOGO` | An item photographed with the new photo-to-listing pipeline: a draft from the iPhone app, confirmed by a person. It is the home of new items, separate from the historical `INVENTARIO`; its export is still being built | iPhone app via n8n, Review app |
+| `CONTABILITÀ` | A sale, a return or another ledger entry, with fees computed by formula | Review app sale form |
 | `PRICING_QUEUE` | One price proposal waiting for a person | Pricing engine ([Appendix B](../workflows/pricing-engine)) |
 | `VINTED_WARDROBE` | One listing as it is online now, with its last views and likes | Browser extension |
 | `EXPORT_JOBS` | One asynchronous export request and its outcome | Export workflows |
 | `VINTED_BATCHES`, `VINTED_IMAGE_JOBS` | An order of generated photos and its single jobs | Photo workflows |
 | `LOG_PIPELINE` | One error or alert, with the workflow, the item and the detail | Every workflow's error branch |
 | `SIZE_GUIDE`, `SUBCATEGORY_MASTER`, `BRAND_TIER` | Reference data: size conversion, marketplace categories, brand ranking | Me, by hand |
-| `TEAM` | Who can use the Control Tower and with which role | Me, by hand |
+| `TEAM` | Who can use the review app and with which role | Me, by hand |
 
 ## Field families on an item
 

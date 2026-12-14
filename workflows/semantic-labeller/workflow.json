@@ -1,0 +1,1419 @@
+{
+  "name": "W7_SEMANTIC_LABELLER_v3",
+  "nodes": [
+    {
+      "name": "Schedule_Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        19248,
+        4240
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Build_Formula",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19472,
+        4240
+      ],
+      "parameters": {
+        "jsCode": "// W7 v28.5 (16/11/2026): solo capi MAI LAVORATI da W7 (profilo semantico vuoto), con la foto fronte, in uno stato che W7 puo' toccare.\n// Il percorso con Semantic_Regen_Trigger e il gate AI_Vision_Description sono tolti (decisione di Federico, 15/11/2026).\n// Un capo rimasto in 'processing' da piu' di 30 minuti (giro interrotto) torna candidato: Last_Edit cambia a ogni scrittura, Mark_Processing compreso.\n// SOLO_SKU restringe a certi SKU (separati da virgola): vuoto = nessuna restrizione. Pubblicato vuoto il 16/11/2026 (passo 7).\nconst SOLO_SKU = '';\nconst gate = `AND(\n  {Semantic_Profile} = '',\n  {rawID_FRONT} != '',\n  OR({Product_Status} = 'LISTING_READY', {Product_Status} = 'AI_GENERATED', {Product_Status} = 'RAW_PROCESSED'),\n  OR(\n    {Semantic_Tagging_Status} = '',\n    {Semantic_Tagging_Status} = 'pending',\n    AND({Semantic_Tagging_Status} = 'processing', IS_BEFORE({Last_Edit}, DATEADD(NOW(), -30, 'minutes')))\n  )\n)`;\nconst skus = SOLO_SKU.split(',').map((s) => s.trim()).filter(Boolean);\nconst formula = skus.length ? `AND(OR(${skus.map((s) => `{SKU} = '${s}'`).join(', ')}), ${gate})` : gate;\nreturn [{ json: { formula } }];"
+      }
+    },
+    {
+      "name": "Search_INVENTARIO",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        19696,
+        4240
+      ],
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_2",
+          "mode": "id"
+        },
+        "filterByFormula": "={{ $json.formula }}",
+        "returnAll": false,
+        "limit": 5,
+        "options": {
+          "fields": [
+            "SKU",
+            "Product_Status",
+            "AI_Vision_Description",
+            "Brand_TXT",
+            "Category_TXT",
+            "Sub-Category_TXT",
+            "Tag Size",
+            "Condizione",
+            "gender",
+            "Colors_TXT",
+            "Note Prodotto",
+            "Materiale",
+            "A (cm)",
+            "B (cm)",
+            "C (cm)",
+            "D (cm)",
+            "rawID_FRONT",
+            "rawID_BACK",
+            "Semantic_Tagging_Status",
+            "Semantic_Regen_Trigger",
+            "Year/Season",
+            "Difetti",
+            "Listing_Title",
+            "Semantic_Profile",
+            "Semantic_Confidence",
+            "Style_Tags",
+            "Aesthetic_Tags",
+            "Silhouette_Tags",
+            "Season_Tags",
+            "Design_Tags",
+            "Cultural_References",
+            "Size_Fit",
+            "Normalized_Size_Base",
+            "INT_Size",
+            "Styling_Direction",
+            "Drop_Cluster",
+            "Decade",
+            "Title_Vinted_V2",
+            "Description_Vinted_V2"
+          ]
+        }
+      }
+    },
+    {
+      "name": "IF_Empty",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        19920,
+        4240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-empty-cond-001",
+              "leftValue": "={{ $input.all().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Loop_Records",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        20144,
+        4224
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "name": "Extract_Product_Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20608,
+        4176
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst f = item.fields || item;\nconst sku = f.SKU || '';\nconst recordId = item.id || '';\nif (!sku || !recordId) throw new Error('Missing SKU or record_id');\nif (!f.rawID_FRONT) throw new Error('Missing rawID_FRONT for SKU: ' + sku);\nconst rawIdBack = f.rawID_BACK || f.rawID_FRONT;\nconst gender = typeof f.gender === 'object' ? (f.gender && f.gender.name ? f.gender.name : '') : (f.gender || '');\nconst productStatus = typeof f.Product_Status === 'object' ? (f.Product_Status && f.Product_Status.name ? f.Product_Status.name : '') : (f.Product_Status || '');\nreturn [{ json: {\n  record_id: recordId,\n  sku: sku,\n  rawIdFront: f.rawID_FRONT,\n  rawIdBack: rawIdBack,\n  visionDesc: f.AI_Vision_Description || '',\n  brand: f.Brand_TXT || '',\n  category: f.Category_TXT || '',\n  subcategory: f['Sub-Category_TXT'] || '',\n  tagSize: f['Tag Size'] || '',\n  condizione: f.Condizione || '',\n  material: f.Materiale || '',\n  notesProdotto: f['Note Prodotto'] || '',\n  gender: gender,\n  colorsTxt: f.Colors_TXT || '',\n  measureA: f['A (cm)'] || '',\n  measureB: f['B (cm)'] || '',\n  measureC: f['C (cm)'] || '',\n  measureD: f['D (cm)'] || '',\n  productStatus: productStatus,\n  isRegenTrigger: f.Semantic_Regen_Trigger === true || f.Semantic_Regen_Trigger === 1\n}}];"
+      }
+    },
+    {
+      "name": "Build_Size_Key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20832,
+        4176
+      ],
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\n\n// ── 1. CATEGORY FRAME ──────────────────────────────────────────\nconst CAT_MAP = [\n  [['giacca','giubbotto','bomber','parka','puffer','antivento','smanicato','gilet','harrington','ski jacket','anorak','windbreaker','blouson','trapuntato','imbottitura','piumino'], 'jacket'],\n  [['cappotto','trench','montgomery','soprabito','mantellina','ecopelliccia','rainforest','impermeabile','cappottino'], 'coat'],\n  [['maglione','cardigan','pullover','maglioncino','crewneck'], 'knitwear'],\n  [['felpa','hoodie','sweatshirt'], 'sweatshirt'],\n  [['camicia','blusa','camicetta'], 'shirt'],\n  [['jeans','pantalone','pantaloni','pant ','cargo','salopette','leggings','pinocchietto'], 'pants'],\n  [['shorts','bermuda','hotpants'], 'shorts'],\n  [['tuta','tracksuit','jogging'], 'tracksuit'],\n  [['calcio','jersey','kit sport'], 'sportswear'],\n  [['scarpe','sneakers','stivali','mocassini','tacchi','ballerine','stivaletti','tacco'], 'shoes'],\n  [['tshirt','t-shirt','polo','top','canotta','maglietta'], 'tshirt']\n];\n\nconst subcatRaw = (d.subcategory || d['Sub-Category_TXT'] || d.subcategory_txt || '').toLowerCase().trim();\nconst catRaw2 = (d.category || d.Category_TXT || d['Category_TXT'] || '').toLowerCase().trim();\nconst fullRaw = subcatRaw + ' ' + catRaw2;\n\nlet categoryFrame = 'other';\nfor (var ci = 0; ci < CAT_MAP.length; ci++) {\n  var keywords = CAT_MAP[ci][0];\n  var frame = CAT_MAP[ci][1];\n  for (var ki = 0; ki < keywords.length; ki++) {\n    if (fullRaw.indexOf(keywords[ki]) >= 0) { categoryFrame = frame; break; }\n  }\n  if (categoryFrame !== 'other') break;\n}\n\n// Estensione 22/10: capi che prima finivano in 'other' (abiti, blazer, plurali delle categorie, refusi). Il giro sopra resta invariato:\n// questo gira solo se non ha trovato niente, prima sulla sottocategoria e poi sulla categoria.\n// Abiti e blazer usano la scala 'jacket' di SIZE_GUIDE (stessa scala numerica IT, per uomo e per donna).\nif (categoryFrame === 'other') {\n  var EXTRA_MAP = [\n    [['blazer','tailleur','abito','abiti','vestito','vestiti','dress','completo'], 'jacket'],\n    [['camicie','bluse','cam a '], 'shirt'],\n    [['cardgian','maglioni'], 'knitwear'],\n    [['felpe'], 'sweatshirt']\n  ];\n  var scopes = [subcatRaw, catRaw2];\n  for (var si = 0; si < scopes.length && categoryFrame === 'other'; si++) {\n    for (var ei = 0; ei < EXTRA_MAP.length && categoryFrame === 'other'; ei++) {\n      for (var ek = 0; ek < EXTRA_MAP[ei][0].length; ek++) {\n        if (scopes[si].indexOf(EXTRA_MAP[ei][0][ek]) >= 0) { categoryFrame = EXTRA_MAP[ei][1]; break; }\n      }\n    }\n  }\n}\n\n// ── 2. GENDER ──────────────────────────────────────────────────\nvar genderRaw = (d.gender || d.Gender || '').toLowerCase().trim();\nif (typeof genderRaw === 'object') genderRaw = (genderRaw.name || '').toLowerCase();\nvar genderNorm = 'unisex';\nif (genderRaw === 'men' || genderRaw === 'uomo' || genderRaw === 'male') genderNorm = 'men';\nelse if (genderRaw === 'women' || genderRaw === 'donna' || genderRaw === 'female' || genderRaw === 'f') genderNorm = 'women';\nelse if (genderRaw === 'kids' || genderRaw === 'b') genderNorm = 'kids';\n\n// ── 3. TAG SIZE NORMALIZZAZIONE ────────────────────────────────\nvar raw = (d.tagSize || d['Tag Size'] || '').trim();\n\n// Tag Size vuoto → skip lookup\nif (!raw) {\n  return [{ json: { record_id: d.record_id, sku: d.sku, rawIdFront: d.rawIdFront, rawIdBack: d.rawIdBack, visionDesc: d.visionDesc, brand: d.brand, category: d.category, subcategory: d.subcategory, tagSize: d.tagSize, condizione: d.condizione, material: d.material, notesProdotto: d.notesProdotto, gender: d.gender, colorsTxt: d.colorsTxt, measureA: d.measureA, measureB: d.measureB, measureC: d.measureC, measureD: d.measureD, productStatus: d.productStatus, isRegenTrigger: d.isRegenTrigger, sizeKey: '', categoryFrame: categoryFrame, genderNorm: genderNorm, tagSizeClean: '', intSize: '', sizeFound: false } }];\n}\n\n// Kids e taglie età → skip lookup\nif (genderNorm === 'kids' || /anni|mesi/i.test(raw)) {\n  return [{ json: { record_id: d.record_id, sku: d.sku, rawIdFront: d.rawIdFront, rawIdBack: d.rawIdBack, visionDesc: d.visionDesc, brand: d.brand, category: d.category, subcategory: d.subcategory, tagSize: d.tagSize, condizione: d.condizione, material: d.material, notesProdotto: d.notesProdotto, gender: d.gender, colorsTxt: d.colorsTxt, measureA: d.measureA, measureB: d.measureB, measureC: d.measureC, measureD: d.measureD, productStatus: d.productStatus, isRegenTrigger: d.isRegenTrigger, sizeKey: '', categoryFrame: categoryFrame, genderNorm: 'kids', tagSizeClean: raw, intSize: raw, sizeFound: false } }];\n}\n\n// Cravatte/accessori → skip\nif (categoryFrame === 'other' || /cm$/i.test(raw)) {\n  return [{ json: { record_id: d.record_id, sku: d.sku, rawIdFront: d.rawIdFront, rawIdBack: d.rawIdBack, visionDesc: d.visionDesc, brand: d.brand, category: d.category, subcategory: d.subcategory, tagSize: d.tagSize, condizione: d.condizione, material: d.material, notesProdotto: d.notesProdotto, gender: d.gender, colorsTxt: d.colorsTxt, measureA: d.measureA, measureB: d.measureB, measureC: d.measureC, measureD: d.measureD, productStatus: d.productStatus, isRegenTrigger: d.isRegenTrigger, sizeKey: '', categoryFrame: categoryFrame, genderNorm: genderNorm, tagSizeClean: raw, intSize: '', sizeFound: false } }];\n}\n\n// Taglia francese: IT = FR + 4 (36 FR = 40 IT)\nvar frMatch = /^(\\d{2})\\s+FR$/i.exec(raw);\n\n// Rimuovi suffisso sistema: \" IT\", \" EU\", \" FR\", \" UK\", \" US\", \" UE\"\nvar cleaned = raw.replace(/\\s+(IT|EU|FR|UK|US|UE|IT\\s*\\?)$/i, '').trim();\n\n// Apostrofo = taglia collo camicia: \"38'\", \"40 '\", \"41 ''\"\nif (/^\\d{2}\\s*[''’`\"]/.test(cleaned)) {\n  cleaned = cleaned.replace(/[^0-9]/g, '');\n  categoryFrame = 'shirt';\n}\n\nif (frMatch) cleaned = String(parseInt(frMatch[1], 10) + 4);\n\n// Camicia da uomo con il collo come numero (cm o pollici): si porta alla lettera INT di SIZE_GUIDE (collo 37-38 S, 39-40 M, 41-42 L, 43-44 XL, 45-46 XXL, 47-48 3XL)\nif (categoryFrame === 'shirt' && genderNorm !== 'women' && /^\\d{2}$/.test(cleaned)) {\n  var cn = parseInt(cleaned, 10);\n  if (cn >= 13 && cn <= 19) cn = Math.round(cn * 2.54);\n  var COLLAR = [[37, 38, 'S'], [39, 40, 'M'], [41, 42, 'L'], [43, 44, 'XL'], [45, 46, 'XXL'], [47, 48, '3XL']];\n  for (var cl = 0; cl < COLLAR.length; cl++) {\n    if (cn >= COLLAR[cl][0] && cn <= COLLAR[cl][1]) { cleaned = COLLAR[cl][2]; break; }\n  }\n}\n\n// WxL pantaloni: \"W30X32\", \"30X32\", \"30x34\" → prendi waist\ncleaned = cleaned.replace(/[Xx]\\d{2,}$/, '').trim();\n// Numero puro in range waist + pants → aggiungi W\nif (categoryFrame === 'pants' && /^\\d{2}$/.test(cleaned)) {\n  var n = parseInt(cleaned, 10);\n  if (n >= 26 && n <= 42) cleaned = 'W' + cleaned;\n}\n\n// \"32R\" → \"32\"\ncleaned = cleaned.replace(/^(\\d+)[Rr]$/, '$1');\n\n// 2XL → XXL\ncleaned = cleaned.replace(/^2XL$/i, 'XXL');\n\n// \"One Size\", \"OS\", \"U\", \"TU\" → One Size\nif (/^(one size|os|u|tu|taglia unica)$/i.test(cleaned)) cleaned = 'One Size';\n\ncleaned = cleaned.trim();\n\n// ── 4. CHIAVE ──────────────────────────────────────────────────\nvar sizeKey = cleaned + '__' + categoryFrame + '__' + genderNorm;\n\nreturn [{ json: { record_id: d.record_id, sku: d.sku, rawIdFront: d.rawIdFront, rawIdBack: d.rawIdBack, visionDesc: d.visionDesc, brand: d.brand, category: d.category, subcategory: d.subcategory, tagSize: d.tagSize, condizione: d.condizione, material: d.material, notesProdotto: d.notesProdotto, gender: d.gender, colorsTxt: d.colorsTxt, measureA: d.measureA, measureB: d.measureB, measureC: d.measureC, measureD: d.measureD, productStatus: d.productStatus, isRegenTrigger: d.isRegenTrigger, sizeKey: sizeKey, categoryFrame: categoryFrame, genderNorm: genderNorm, tagSizeClean: cleaned } }];"
+      }
+    },
+    {
+      "name": "Lookup_SIZE_GUIDE",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        21056,
+        4176
+      ],
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_3",
+          "mode": "id"
+        },
+        "filterByFormula": "={{ $json.sizeKey ? ('{Size_Key}=\\'' + $json.sizeKey + '\\'') : 'FALSE()' }}",
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "Size_Key",
+            "INT_Size",
+            "IT_Size",
+            "EU_Size",
+            "UK_Size",
+            "US_Size",
+            "Notes"
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Merge_Size_Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21280,
+        4176
+      ],
+      "parameters": {
+        "jsCode": "// Merge risultato SIZE_GUIDE con dati prodotto\nvar productData = $('Build_Size_Key').item.json;\nvar sizeItems = $input.all();\n\n// Se Build_Size_Key ha già pre-settato intSize (kids/other/skip) usalo direttamente\nif (productData.sizeFound === false && productData.intSize !== undefined) {\n  return [{ json: productData }];\n}\n\nvar intSize = '';\nvar itSize = '';\nvar euSize = '';\nvar ukSize = '';\nvar usSize = '';\nvar sizeNotes = '';\nvar sizeFound = false;\n\nif (sizeItems.length > 0 && sizeItems[0].json && sizeItems[0].json.INT_Size) {\n  var s = sizeItems[0].json;\n  var getVal = function(v) { return (v && typeof v === 'object') ? (v.name || '') : String(v || ''); };\n  intSize = getVal(s.INT_Size);\n  itSize = getVal(s.IT_Size);\n  euSize = getVal(s.EU_Size);\n  ukSize = getVal(s.UK_Size);\n  usSize = getVal(s.US_Size);\n  sizeNotes = getVal(s.Notes);\n  sizeFound = true;\n}\n\n// Fallback AI se lookup non trova nulla\nif (!intSize) intSize = productData.tagSizeClean || '';\n\nreturn [{ json: {\n  record_id: productData.record_id,\n  sku: productData.sku,\n  rawIdFront: productData.rawIdFront,\n  rawIdBack: productData.rawIdBack,\n  visionDesc: productData.visionDesc,\n  brand: productData.brand,\n  category: productData.category,\n  subcategory: productData.subcategory,\n  tagSize: productData.tagSize,\n  condizione: productData.condizione,\n  material: productData.material,\n  notesProdotto: productData.notesProdotto,\n  gender: productData.gender,\n  colorsTxt: productData.colorsTxt,\n  measureA: productData.measureA,\n  measureB: productData.measureB,\n  measureC: productData.measureC,\n  measureD: productData.measureD,\n  productStatus: productData.productStatus,\n  isRegenTrigger: productData.isRegenTrigger,\n  sizeKey: productData.sizeKey,\n  categoryFrame: productData.categoryFrame,\n  genderNorm: productData.genderNorm,\n  tagSizeClean: productData.tagSizeClean,\n  intSize: intSize,\n  itSize: itSize,\n  euSize: euSize,\n  ukSize: ukSize,\n  usSize: usSize,\n  sizeNotes: sizeNotes,\n  sizeFound: sizeFound\n} }];"
+      }
+    },
+    {
+      "name": "IF_Size_OK",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        21504,
+        4176
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "size-ok-check",
+              "leftValue": "={{ $json.sizeFound === true || ($json.intSize !== '' && $json.intSize !== undefined) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Update_Skip_Size",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        21936,
+        5280
+      ],
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_2",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.record_id }}",
+            "Semantic_Tagging_Status": "size_review",
+            "Last_AI_Run": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Mark_Processing",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        20400,
+        4432
+      ],
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "list",
+          "cachedResultName": "DirtyTag 3.0 (AI)"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblID_2"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.record_id }}",
+            "Semantic_Tagging_Status": "processing"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Download_FRONT",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        20576,
+        4432
+      ],
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Merge_Size_Data').item.json.rawIdFront }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Download_BACK",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        21008,
+        4432
+      ],
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Merge_Size_Data').item.json.rawIdBack }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Build_Step1_Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21472,
+        4432
+      ],
+      "parameters": {
+        "jsCode": "const d = $('Merge_Size_Data').item.json;\nconst frontUrl = $('Upload_FRONT_imgbb').item.json.data && $('Upload_FRONT_imgbb').item.json.data.url;\nconst backUrl = $('Upload_BACK_imgbb').item.json.data && $('Upload_BACK_imgbb').item.json.data.url;\n\nif (!frontUrl) throw new Error('imgbb FRONT URL missing for SKU: ' + d.sku);\nif (!backUrl) throw new Error('imgbb BACK URL missing for SKU: ' + d.sku);\n\nconst metadataLines = [\n  'Brand: ' + (d.brand || 'Unknown'),\n  'Category: ' + (d.category || 'Unknown'),\n  'Type: ' + (d.subcategory || 'Unknown'),\n  'Tag Size: ' + (d.tagSize || 'Not specified'),\n  'Gender: ' + (d.gender || 'Not specified'),\n  'Material: ' + (d.material || 'Not specified'),\n  'Condition: ' + (d.condizione || 'Not specified')\n];\n// Tipo di capo per le etichette delle misure: stessa convenzione della Control Tower\n// (PG = bottom, MF CG CAM TT AE = top, il resto generico). Il codice viene dalla categoria, poi dallo SKU.\nconst catCode = (function () {\n  const m = /^\\s*([A-Za-z]+)\\s*-/.exec(String(d.category || ''));\n  if (m) return m[1].toUpperCase();\n  const s = /^\\s*(?:DT-)?([A-Za-z]+)-/.exec(String(d.sku || ''));\n  return s ? s[1].toUpperCase() : '';\n})();\nconst garmentKind = catCode === 'PG' ? 'bottom' : (['MF', 'CG', 'CAM', 'TT', 'AE'].indexOf(catCode) >= 0 ? 'top' : 'other');\nconst STEP1_LABELS = {\n  top: ['Shoulder width A', 'Bust/Chest B (armpit-to-armpit)', 'Total length C', 'Sleeve length D'],\n  bottom: ['Waist A (flat)', 'Crotch rise B', 'Total length C', 'Leg opening D (hem, flat)'],\n  other: ['Measure A', 'Measure B', 'Measure C', 'Measure D']\n}[garmentKind];\nif (d.measureA) metadataLines.push(STEP1_LABELS[0] + ': ' + d.measureA + ' cm');\nif (d.measureB) metadataLines.push(STEP1_LABELS[1] + ': ' + d.measureB + ' cm');\nif (d.measureC) metadataLines.push(STEP1_LABELS[2] + ': ' + d.measureC + ' cm');\nif (d.measureD) metadataLines.push(STEP1_LABELS[3] + ': ' + d.measureD + ' cm');\nif (d.notesProdotto) metadataLines.push('Product Notes: ' + d.notesProdotto);\n\nconst metadataBlock = metadataLines.join('\\n');\n\nconst vocabularyBlock = 'VOCABULARY (use ONLY these exact values):\\n' +\n  'style_tags: workwear, utility, military, skate, technical, casual, heritage, outdoor, sportswear\\n' +\n  'aesthetic_tags: 90s streetwear, terrace culture, alpine vintage, heritage workwear, archive sportswear, skate culture, urban utility, technical archive, italian casual, military surplus\\n' +\n  'design_tags: full zip, cargo pockets, cotton canvas, padded nylon, button front, chest pockets, heavy cotton, nylon shell, ribbed cuffs, elastic waist, waxed cotton, fleece lining, snap buttons, drawstring hem\\n' +\n  'silhouette_tags (max 3): boxy, cropped, oversized, relaxed, slim, straight, wide leg, tapered, longline, regular\\n' +\n  'season_tags: autunno, inverno, primavera, quattro stagioni\\n' +\n  'normalized_size_base: XXS, XS, S, M, L, XL, XXL\\n' +\n  'decade: 1970s, 1980s, 1990s, Y2K, 2000s, Unknown\\n' +\n  'drop_cluster: Italian Archive, Alpine Luxury, Italian Designer, Classic Luxury, Archive Street, Mountain Outdoor, Sport Grails, Sport Archive, American Workwear, Sport Heritage\\n' +\n  'semantic_confidence: high, medium, low';\n\nconst promptText = 'You are an expert vintage garment analyst working for DirtyTag.\\n\\n' +\n  'Interpret a vintage garment using images and product metadata.\\n\\n' +\n  'PRODUCT METADATA:\\n' + metadataBlock + '\\n\\n' +\n  'AI VISION SUMMARY (pre-analyzed):\\n' + d.visionDesc + '\\n\\n' +\n  vocabularyBlock + '\\n\\n' +\n  'Focus on:\\n' +\n  '- Historical and cultural context of this TYPE of garment\\n' +\n  '- Garment design characteristics\\n' +\n  '- Wear and defects exactly as documented in Condition, Product Notes and the AI vision summary\\n' +\n  '- Realistic vintage interpretation\\n' +\n  '- Commercial fit interpretation\\n\\n' +\n  'Rules:\\n' +\n  '- Do NOT invent fictional stories about this specific garment\\n' +\n  '- Cultural references describe GENERAL context, not specific garment history\\n' +\n  '- wear_notes: one entry per wear item or defect, literal, using the words of the sources (macchie, sporco, buco, strappo, alone, scolorimento, odore, pelucchi) and the position when given. Never soften, never write natural aging, patina or character. Empty array if the sources report no wear or defect\\n' +\n  '- story_context_it: 60-80 words\\n' +\n  '- Confidence: high if brand clear + good photos + complete metadata\\n' +\n  '- Use ONLY tag values from the VOCABULARY above\\n\\n' +\n  'Drop cluster: assign exactly ONE from the vocabulary, using the brand and the garment type. [Brand-by-brand guide shortened in this public copy]\\n\\n' +\n  'shot_direction: 1 line — background + key detail to highlight + layering notes. Technical tone, not creative.\\n' +\n  'Return JSON only. No prose outside JSON.\\n\\n' +\n  'Required JSON structure:\\n' +\n  '{\\n' +\n  '  \"semantic_summary_it\": \"Short factual summary 1-2 sentences\",\\n' +\n  '  \"story_context_it\": \"60-80 words narrative context\",\\n' +\n  '  \"style_tags\": [],\\n' +\n  '  \"season_tags\": [],\\n' +\n  '  \"aesthetic_tags\": [],\\n' +\n  '  \"design_tags\": [],\\n' +\n  '  \"category_keywords\": [],\\n' +\n  '  \"cultural_references\": [],\\n' +\n  '  \"wear_notes\": [],\\n' +\n  '  \"fit_notes\": \"\",\\n' +\n  '  \"normalized_size_base\": \"\",\\n' +\n  '  \"size_fit\": \"\",\\n' +\n  '  \"silhouette_tags\": [],\\n' +\n  '  \"semantic_confidence\": \"\",\\n' +\n  '  \"title_signals\": [],\\n' +\n  '  \"description_signals\": [],\\n' +\n  '  \"decade\": \"\",\\n' +\n  '  \"drop_cluster\": \"\",\\n' +\n  '  \"shot_direction\": \"\"\\n' +\n  '}';\n\nconst requestBody = {\n  model: 'gemini-3-flash-preview',\n  stream: false,\n  messages: [{\n    role: 'user',\n    content: [\n      { type: 'text', text: promptText },\n      { type: 'image_url', image_url: { url: frontUrl } },\n      { type: 'image_url', image_url: { url: backUrl } }\n    ]\n  }]\n};\n\nreturn [{ json: { requestBody: JSON.stringify(requestBody), sku: d.sku } }];"
+      }
+    },
+    {
+      "name": "Call_Step1_APIyi",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        21696,
+        4432
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apiyi.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Parse_Step1_Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20400,
+        5136
+      ],
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst sku = $('Extract_Product_Data').item.json.sku;\nconst recordId = $('Extract_Product_Data').item.json.record_id;\n\nconst choices = response.choices;\nif (!choices || choices.length === 0) {\n  throw new Error('No choices in Step1 APIyi response. SKU: ' + sku + ' Response: ' + JSON.stringify(response).substring(0, 300));\n}\n\nconst rawContent = choices[0].message && choices[0].message.content;\nif (!rawContent) throw new Error('Empty content in Step1 response. SKU: ' + sku);\n\nconst cleaned = String(rawContent)\n  .replace(/^```(?:json)?\\n?/i, '')\n  .replace(/\\n?```$/i, '')\n  .trim();\n\nvar parsed;\ntry { parsed = JSON.parse(cleaned); }\ncatch (e) { throw new Error('JSON parse failed Step1. SKU: ' + sku + ' Error: ' + e.message + ' Preview: ' + cleaned.substring(0, 200)); }\n\nconst profile = {\n  semantic_summary_it: String(parsed.semantic_summary_it || ''),\n  story_context_it: String(parsed.story_context_it || ''),\n  style_tags: Array.isArray(parsed.style_tags) ? parsed.style_tags : [],\n  season_tags: Array.isArray(parsed.season_tags) ? parsed.season_tags : [],\n  aesthetic_tags: Array.isArray(parsed.aesthetic_tags) ? parsed.aesthetic_tags : [],\n  design_tags: Array.isArray(parsed.design_tags) ? parsed.design_tags : [],\n  category_keywords: Array.isArray(parsed.category_keywords) ? parsed.category_keywords : [],\n  cultural_references: Array.isArray(parsed.cultural_references) ? parsed.cultural_references : [],\n  wear_notes: Array.isArray(parsed.wear_notes) ? parsed.wear_notes : [],\n  fit_notes: String(parsed.fit_notes || ''),\n  normalized_size_base: String(parsed.normalized_size_base || ''),\n  size_fit: String(parsed.size_fit || ''),\n  silhouette_tags: Array.isArray(parsed.silhouette_tags) ? parsed.silhouette_tags : [],\n  semantic_confidence: String(parsed.semantic_confidence || 'low'),\n  title_signals: Array.isArray(parsed.title_signals) ? parsed.title_signals : [],\n  description_signals: Array.isArray(parsed.description_signals) ? parsed.description_signals : [],\n  decade: (function() { var VALID_DECADE = new Set(['1970s','1980s','1990s','Y2K','2000s','Unknown']); return VALID_DECADE.has(String(parsed.decade || '')) ? parsed.decade : 'Unknown'; })(),\n  drop_cluster: (function() { var VALID_DROP = new Set(['Italian Archive','Alpine Luxury','Italian Designer','Classic Luxury','Archive Street','Mountain Outdoor','Sport Grails','Sport Archive','American Workwear','Sport Heritage']); return VALID_DROP.has(String(parsed.drop_cluster || '')) ? parsed.drop_cluster : null; })(),\n  shot_direction: String(parsed.shot_direction || '').substring(0, 500)\n};\n\nreturn [{ json: { profile: profile, profileJson: JSON.stringify(profile), sku: sku, record_id: recordId } }];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Build_Update_Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21680,
+        5040
+      ],
+      "parameters": {
+        "jsCode": "const d = $('Merge_Size_Data').item.json;\nconst step1 = $('Parse_Step1_Response').item.json;\nconst s1 = step1;\nconst profile = step1.profile;\n\nconst VALID_STYLE = ['workwear','utility','military','skate','technical','casual','heritage','outdoor','sportswear'];\nconst VALID_AESTHETIC = ['90s streetwear','terrace culture','alpine vintage','heritage workwear','archive sportswear','skate culture','urban utility','technical archive','italian casual','military surplus'];\nconst VALID_SILHOUETTE = ['boxy','cropped','oversized','relaxed','slim','straight','wide leg','tapered','longline','regular'];\nconst VALID_SIZE_BASE = ['XXS','XS','S','M','L','XL','XXL'];\nconst VALID_DECADE = ['1970s','1980s','1990s','Y2K','2000s','Unknown'];\nconst VALID_DROP = [\n  'Italian Archive', 'Alpine Luxury', 'Italian Designer',\n  'Classic Luxury', 'Archive Street', 'Mountain Outdoor',\n  'Sport Grails', 'Sport Archive', 'American Workwear', 'Sport Heritage'\n];\nconst VALID_SEASON = ['autunno','inverno','primavera','quattro stagioni'];\nconst VALID_DESIGN = ['full zip','cargo pockets','cotton canvas','padded nylon','button front','chest pockets','heavy cotton','nylon shell','ribbed cuffs','elastic waist','waxed cotton','fleece lining','snap buttons','drawstring hem'];\n\nconst DROP_STYLE_MAP = {\n  'Italian Archive':    '#dirtytag_techwear #dirtytag_archive',\n  'Alpine Luxury':      '#dirtytag_alpine #dirtytag_luxury',\n  'Italian Designer':   '#dirtytag_designer #dirtytag_archive',\n  'Classic Luxury':     '#dirtytag_luxury #dirtytag_classic',\n  'Archive Street':     '#dirtytag_streetwear #dirtytag_archive',\n  'Mountain Outdoor':   '#dirtytag_outdoor #dirtytag_gorpcore',\n  'Sport Grails':       '#dirtytag_grails #dirtytag_sportswear',\n  'Sport Archive':      '#dirtytag_sportswear #dirtytag_vintage',\n  'American Workwear':  '#dirtytag_workwear #dirtytag_heritage',\n  'Sport Heritage':     '#dirtytag_heritage #dirtytag_classic'\n};\n\nfunction toArr(arr, validArr) {\n  if (!Array.isArray(arr) || arr.length === 0) return [];\n  var validSet = new Set(validArr);\n  return arr\n    .filter(function(v) { return validSet.has(String(v).trim()); })\n    .map(function(v) { return String(v).trim(); });\n}\n\nconst sizeFromLookup = d.intSize || '';\nconst normalizedSizeBase = VALID_SIZE_BASE.indexOf(sizeFromLookup) >= 0\n  ? sizeFromLookup\n  : (VALID_SIZE_BASE.indexOf(profile.normalized_size_base) >= 0 ? profile.normalized_size_base : '');\n\nconst culturalRefsText = Array.isArray(profile.cultural_references)\n  ? profile.cultural_references.join('\\n')\n  : String(profile.cultural_references || '');\n\nconst dropCluster = VALID_DROP.indexOf(profile.drop_cluster) >= 0 ? profile.drop_cluster : null;\nconst decade = VALID_DECADE.indexOf(profile.decade) >= 0 ? profile.decade : 'Unknown';\n\nconst fields = {\n  Semantic_Profile: step1.profileJson,\n  Semantic_Confidence: profile.semantic_confidence,\n  Semantic_Tagging_Status: 'completed',\n  Style_Tags: toArr(profile.style_tags, VALID_STYLE),\n  Aesthetic_Tags: toArr(profile.aesthetic_tags, VALID_AESTHETIC),\n  Silhouette_Tags: toArr(profile.silhouette_tags, VALID_SILHOUETTE),\n  Season_Tags: toArr(profile.season_tags, VALID_SEASON),\n  Design_Tags: toArr(profile.design_tags, VALID_DESIGN),\n  Cultural_References: culturalRefsText,\n  Size_Fit: profile.size_fit || '',\n  Normalized_Size_Base: normalizedSizeBase,\n  INT_Size: normalizedSizeBase,\n  Last_AI_Run: new Date().toISOString(),\n  Styling_Direction: profile.shot_direction || '',\n  Semantic_Regen_Trigger: false\n};\n\nif (dropCluster) fields.Drop_Cluster = dropCluster;\n\n// v28.5: se il record ha già una stagione con l'anno (Year/Season, es. «SS 2003») la decade non si scrive: il compositore usa la stagione.\nconst rawRecord = $('Search_INVENTARIO').item.json;\nconst yearSeason = String((rawRecord.fields || rawRecord)['Year/Season'] || '');\nif (!/\\b(19|20)\\d{2}\\b/.test(yearSeason)) fields.Decade = decade;\n\nconst httpBody = {\n  records: [{ id: d.record_id, fields: fields }]\n};\n\nreturn [{ json: { httpBody: httpBody, record_id: d.record_id, sku: d.sku } }];"
+      }
+    },
+    {
+      "name": "Update_INVENTARIO",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        21904,
+        5040
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "https://api.airtable.com/v0/appID_1/tblID_2",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.httpBody }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Loop_Back",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        22160,
+        5280
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Error_Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        19136,
+        4928
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Build_Error_Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19360,
+        4928
+      ],
+      "parameters": {
+        "jsCode": "// W7 v28.6: serve l'uscita d'errore dei nodi dentro il ciclo (Mark_Processing, Call_Step1_APIyi, Parse_Step1_Response, Update_INVENTARIO),\n// dove Extract_Product_Data esiste ancora. Il vecchio Error_Trigger non parte mai (nessun workflow d'errore impostato).\nconst item = $input.first();\nconst errObj = (item && item.error) || (item && item.json && item.json.error) || {};\nconst message = (errObj && (errObj.message || errObj.description)) || 'Unknown error';\nconst nodeName = (errObj && errObj.node && (errObj.node.name || errObj.node)) || 'Unknown';\n\nvar productData = {};\ntry { productData = $('Extract_Product_Data').item.json; } catch (e) {}\n\nconst sku = productData.sku || 'UNKNOWN';\nconst recordId = productData.record_id || '';\n\nreturn [{ json: {\n  record_id: recordId,\n  sku: sku,\n  fields: {\n    SKU: sku,\n    Pipeline: 'W7_SEMANTIC_LABELLER',\n    Status: 'ERROR',\n    Message: String(message).substring(0, 500),\n    Node: String(nodeName),\n    Timestamp: new Date().toISOString(),\n    Record_ID: recordId\n  }\n} }];\n"
+      }
+    },
+    {
+      "name": "Update_Error_Status",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        19808,
+        4928
+      ],
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_2",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Build_Error_Log').item.json.record_id }}",
+            "Semantic_Tagging_Status": "failed",
+            "Last_AI_Run": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [
+            "id"
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Log_to_Pipeline",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        19584,
+        4928
+      ],
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_4",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Audit_FileID_Mismatch": "=0",
+            "SKU": "={{ $json.fields.SKU }}",
+            "Status": "={{ $json.fields.Status }}",
+            "Timestamp": "={{ $json.fields.Timestamp }}",
+            "Message": "={{ $json.fields.Message }}",
+            "Error_Detail": "={{ $json.fields.Node }}",
+            "Pipeline": "W7_SEMANTIC_LABELLER_v1"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Log_Drive_Error",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        21680,
+        4768
+      ],
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "list",
+          "cachedResultName": "DirtyTag 3.0 (AI)"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_4",
+          "mode": "list",
+          "cachedResultName": "LOG_PIPELINE"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Audit_FileID_Mismatch": "=0",
+            "SKU": "={{ $json.fields.SKU }}",
+            "Status": "={{ $json.fields.Status }}",
+            "Timestamp": "={{ $json.fields.Timestamp }}",
+            "Message": "={{ $json.fields.Message }}",
+            "Error_Detail": "={{ $json.fields.Node }}",
+            "Pipeline": "W7_SEMANTIC_LABELLER_v1"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "name": "Build_Drive_Error_Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21328,
+        4768
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst d = $('Merge_Size_Data').item.json;\nconst errorMsg = (item.error && item.error.message) || 'Drive download failed';\nconst nodeName = (item.error && item.error.node && item.error.node.name) || 'Download_FRONT/BACK';\n\nreturn [{\n  json: {\n    record_id: d.record_id,\n    sku: d.sku,\n    fields: {\n      SKU: d.sku,\n      Pipeline: 'W7_SEMANTIC_LABELLER',\n      Status: 'ERROR',\n      Message: 'Drive error [' + nodeName + ']: ' + errorMsg,\n      Node: nodeName,\n      Timestamp: new Date().toISOString(),\n      Record_ID: d.record_id\n    }\n  }\n}];\n"
+      }
+    },
+    {
+      "name": "Update_Drive_Error_Status",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        21920,
+        4768
+      ],
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "list",
+          "cachedResultName": "DirtyTag 3.0 (AI)"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_2",
+          "mode": "list",
+          "cachedResultName": "INVENTARIO"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Build_Drive_Error_Log').item.json.record_id }}",
+            "Semantic_Tagging_Status": "photo_missing",
+            "Last_AI_Run": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        18848,
+        3936
+      ],
+      "parameters": {
+        "content": "## W7 — SEMANTIC LABELLER v28.5\n\nAnalizza solo i capi mai lavorati con AI vision e scrive il profilo semantico; i testi Vinted li compone il codice della Control Tower, senza modello.\n\n**Pipeline:** Vision AI (Gemini) → profilo semantico → compositore testi → scrittura solo dove vuoto\n\n**Trigger:** ogni 5 minuti, 5 capi per giro. Filtro: profilo vuoto, foto fronte, stato LISTING_READY/AI_GENERATED/RAW_PROCESSED.\n\nNota della sessione: `docs/audits/w7-testi-v2-analisi-e-piano-2026-11-15.md`",
+        "height": 260,
+        "width": 1000,
+        "color": 4
+      }
+    },
+    {
+      "name": "Sticky Note - Trigger Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        19280,
+        4400
+      ],
+      "parameters": {
+        "content": "## Gate di ricerca (Build_Formula)\n\nDue percorsi:\n\n**Automatico** — status LISTING_READY/AI_GENERATED, tagging vuoto/pending, richiede `AI_Vision_Description` (scritto da W024) e `Semantic_Tagging_Status != 'size_review'`\n\n**Manuale (`Semantic_Regen_Trigger=1`)** — bypassa entrambi i gate di business (vision description, size_review), è un override esplicito. Unico vincolo: serve la foto (`rawID_FRONT`)\n\nv5/v6 (2026-09-07): prima il trigger manuale restava acceso a vita se il record era già in size_review o senza vision description — vedi README § Version History",
+        "height": 340,
+        "width": 620,
+        "color": 5
+      }
+    },
+    {
+      "name": "Sticky Note - Size Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20704,
+        3856
+      ],
+      "parameters": {
+        "content": "## Size Gate\n\n`Build_Size_Key` → chiave lookup (`Tag_Size_Raw__Category_Frame__Gender`) → `Lookup_SIZE_GUIDE` cerca su SIZE_GUIDE_import.csv → `Merge_Size_Data` normalizza\n\n`IF_Size_OK` — vero se taglia trovata O tag size non vuoto\n\n❌ **FALSE →** `Update_Skip_Size` scrive `size_review` + resetta trigger. Da v6 anche un retrigger manuale rientra nel flusso invece di restare bloccato per sempre.\n\n✅ **TRUE →** `Mark_Processing` → download foto → vision AI",
+        "height": 260,
+        "width": 860,
+        "color": 3
+      }
+    },
+    {
+      "name": "Sticky Note - Step1 Vision",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        21904,
+        4384
+      ],
+      "parameters": {
+        "content": "## Step 1 — Vision AI (Gemini 3 Flash)\n\nDownload FRONT/BACK da Drive → upload temporaneo su imgbb → prompt con foto + metadata prodotto → JSON: style/aesthetic/design/silhouette/season tags, drop_cluster, decade, cultural_references, semantic_confidence\n\n`Parse_Step1_Response` valida ogni tag contro vocabolario fisso (VALID_STYLE, VALID_DROP...) — valori fuori lista scartati, mai salvati a caso\n\n\n`wear_notes` sono letterali (v28): usura e difetti con le parole delle fonti, mai \"natural aging\"",
+        "height": 260,
+        "width": 908,
+        "color": 6
+      }
+    },
+    {
+      "name": "Sticky Note - Step2 Copy",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20448,
+        4896
+      ],
+      "parameters": {
+        "content": "## Step 2 — Testi (v28.5)\n\nIl modello non scrive più i testi. `Compose_Vinted_Texts` compone titolo e descrizione Vinted con lo stesso codice della Control Tower (`packages/ct-data/src/testi-annuncio.js`), generato da `scripts/ci/sincronizza-compositore-w7.mjs`. Non si modifica a mano.\n\nSe il compositore blocca (manca un dato, difetto concreto con condizione «ottime») i testi non si scrivono e `Copy_Generation_Status` resta com'è.\n\n`Write_Only_If_Empty` — un campo si scrive solo se sul record è vuoto; mai su capi in stato diverso da LISTING_READY, AI_GENERATED, RAW_PROCESSED.\n\nNon si scrivono più: Title_DT_V2, Description_DT_V2, Social_Hook, Title_Catawiki_V2, Description_Catawiki_V2.",
+        "height": 196,
+        "width": 656,
+        "color": 6
+      }
+    },
+    {
+      "name": "Sticky Note - Error Path",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        19168,
+        5120
+      ],
+      "parameters": {
+        "content": "## Error Path\n\n`Error_Trigger` cattura qualunque errore del workflow → `Build_Error_Log` → `Log_to_Pipeline` (LOG_PIPELINE) + `Update_Error_Status`: `Semantic_Tagging_Status=failed`, `Semantic_Regen_Trigger` resettato a 0 anche in caso di errore — mai lasciare un trigger acceso su un fallimento",
+        "height": 200,
+        "width": 700,
+        "color": 7
+      }
+    },
+    {
+      "name": "R2_Key_FRONT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20576,
+        4640
+      ],
+      "parameters": {
+        "jsCode": "// R2_Key_FRONT (20/10/2026): dove va la foto di staging su R2 al posto di ImgBB (la chiave ImgBB e' stata ruotata, HTTP 400).\n// Chiave: w7-staging/<execution_id>/<SKU>/FRONT.<ext>. Mai fuori da w7-staging/<execution_id>/<SKU>/. Una chiave non ammessa o una foto\n// senza binario immagine vanno sempre alla stessa chiave w7-staging/_discarded/FRONT, che si sovrascrive: nessun URL esce.\nconst item = $input.item;\nconst j = item.json;\nconst BASE = 'https://host-1.example/';\nfunction discard(why) {\n  return { json: Object.assign({}, j, { key_ok: false, key_error: why, key: 'w7-staging/_discarded/FRONT', public_url: '' }), binary: item.binary };\n}\nconst exec = typeof $execution !== 'undefined' ? String($execution.id) : '';\nlet sku = '';\ntry { sku = String($('Merge_Size_Data').item.json.sku || '').trim(); } catch (e) { sku = ''; }\nconst bin = item.binary && item.binary.data;\nconst mime = String((bin && bin.mimeType) || '').toLowerCase();\nif (!/^[A-Za-z0-9_-]{1,40}$/.test(exec)) return discard('execution id non ammesso nella chiave R2');\nif (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/.test(sku) || /\\.\\./.test(sku)) return discard('SKU non ammesso nella chiave R2');\nif (!bin || mime.indexOf('image/') !== 0) return discard('la foto non ha un binario immagine');\nconst ext = mime.split('/')[1].split(';')[0].replace('jpeg', 'jpg');\nif (!/^[a-z0-9]{2,5}$/.test(ext)) return discard('tipo immagine non ammesso: ' + mime.substring(0, 40));\nconst prefix = 'w7-staging/' + exec + '/' + sku + '/';\nconst key = prefix + 'FRONT.' + ext;\nif (key.indexOf(prefix) !== 0 || /\\.\\./.test(key)) return discard('chiave R2 fuori dalla cartella del capo');\nreturn { json: Object.assign({}, j, { key_ok: true, key_error: '', key: key, public_url: BASE + key }), binary: item.binary };"
+      }
+    },
+    {
+      "name": "Put_R2_FRONT",
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        20800,
+        4640
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "bucketName": "photoproducts-derived",
+        "fileName": "={{ $json.key }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Upload_FRONT_imgbb",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21024,
+        4640
+      ],
+      "parameters": {
+        "jsCode": "// Upload_FRONT_imgbb (dal 20/10/2026 scrive su R2, non su ImgBB: il nome resta perche' Build_Step1_Prompt lo richiama).\n// Dopo Put_R2_FRONT rimette l'esito nella forma che il resto di W7 gia' legge: { success, data: { url } }.\nconst res = $input.item.json || {};\nlet k = {};\ntry { k = $('R2_Key_FRONT').itemMatching($itemIndex).json || {}; } catch (e) { k = {}; }\nfunction failed(why) {\n  return { json: { success: false, data: {}, r2_error: String(why).substring(0, 300) } };\n}\nif (k.key_ok !== true || !k.public_url) return failed(k.key_error || 'chiave R2 non calcolata');\nif (res.error) return failed(typeof res.error === 'string' ? res.error : (res.error.message || JSON.stringify(res.error)));\nreturn { json: { success: true, data: { url: k.public_url }, r2_key: k.key } };"
+      },
+      "notes": "Era ImgBB (chiave ruotata, HTTP 400). Dal 20/10/2026 R2. Il nome resta perche' Build_Step1_Prompt lo richiama."
+    },
+    {
+      "name": "R2_Key_BACK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21008,
+        4800
+      ],
+      "parameters": {
+        "jsCode": "// R2_Key_BACK (20/10/2026): dove va la foto di staging su R2 al posto di ImgBB (la chiave ImgBB e' stata ruotata, HTTP 400).\n// Chiave: w7-staging/<execution_id>/<SKU>/BACK.<ext>. Mai fuori da w7-staging/<execution_id>/<SKU>/. Una chiave non ammessa o una foto\n// senza binario immagine vanno sempre alla stessa chiave w7-staging/_discarded/BACK, che si sovrascrive: nessun URL esce.\nconst item = $input.item;\nconst j = item.json;\nconst BASE = 'https://host-1.example/';\nfunction discard(why) {\n  return { json: Object.assign({}, j, { key_ok: false, key_error: why, key: 'w7-staging/_discarded/BACK', public_url: '' }), binary: item.binary };\n}\nconst exec = typeof $execution !== 'undefined' ? String($execution.id) : '';\nlet sku = '';\ntry { sku = String($('Merge_Size_Data').item.json.sku || '').trim(); } catch (e) { sku = ''; }\nconst bin = item.binary && item.binary.data;\nconst mime = String((bin && bin.mimeType) || '').toLowerCase();\nif (!/^[A-Za-z0-9_-]{1,40}$/.test(exec)) return discard('execution id non ammesso nella chiave R2');\nif (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/.test(sku) || /\\.\\./.test(sku)) return discard('SKU non ammesso nella chiave R2');\nif (!bin || mime.indexOf('image/') !== 0) return discard('la foto non ha un binario immagine');\nconst ext = mime.split('/')[1].split(';')[0].replace('jpeg', 'jpg');\nif (!/^[a-z0-9]{2,5}$/.test(ext)) return discard('tipo immagine non ammesso: ' + mime.substring(0, 40));\nconst prefix = 'w7-staging/' + exec + '/' + sku + '/';\nconst key = prefix + 'BACK.' + ext;\nif (key.indexOf(prefix) !== 0 || /\\.\\./.test(key)) return discard('chiave R2 fuori dalla cartella del capo');\nreturn { json: Object.assign({}, j, { key_ok: true, key_error: '', key: key, public_url: BASE + key }), binary: item.binary };"
+      }
+    },
+    {
+      "name": "Put_R2_BACK",
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        21232,
+        4800
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "bucketName": "photoproducts-derived",
+        "fileName": "={{ $json.key }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Upload_BACK_imgbb",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21456,
+        4800
+      ],
+      "parameters": {
+        "jsCode": "// Upload_BACK_imgbb (dal 20/10/2026 scrive su R2, non su ImgBB: il nome resta perche' Build_Step1_Prompt lo richiama).\n// Dopo Put_R2_BACK rimette l'esito nella forma che il resto di W7 gia' legge: { success, data: { url } }.\nconst res = $input.item.json || {};\nlet k = {};\ntry { k = $('R2_Key_BACK').itemMatching($itemIndex).json || {}; } catch (e) { k = {}; }\nfunction failed(why) {\n  return { json: { success: false, data: {}, r2_error: String(why).substring(0, 300) } };\n}\nif (k.key_ok !== true || !k.public_url) return failed(k.key_error || 'chiave R2 non calcolata');\nif (res.error) return failed(typeof res.error === 'string' ? res.error : (res.error.message || JSON.stringify(res.error)));\nreturn { json: { success: true, data: { url: k.public_url }, r2_key: k.key } };"
+      },
+      "notes": "Era ImgBB (chiave ruotata, HTTP 400). Dal 20/10/2026 R2. Il nome resta perche' Build_Step1_Prompt lo richiama."
+    },
+    {
+      "name": "Write_Only_If_Empty",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        22432,
+        5520
+      ],
+      "parameters": {
+        "jsCode": "// W7 v28.5: un campo si scrive solo se sul record è vuoto, e mai su un capo già pubblicato, venduto o archiviato.\n// Fanno eccezione gli indicatori di stato del giro (stato del tagging, stato della copia, ultima esecuzione, trigger).\nconst out = $input.first().json;\nconst raw = $('Search_INVENTARIO').item.json;\nconst rawFields = raw.fields || raw;\nconst stato = typeof rawFields.Product_Status === 'object' && rawFields.Product_Status ? rawFields.Product_Status.name : rawFields.Product_Status;\nconst AMMESSI = ['LISTING_READY', 'AI_GENERATED', 'RAW_PROCESSED'];\nif (AMMESSI.indexOf(stato) < 0) throw new Error('W7 non scrive su un capo in stato ' + stato + ' (SKU ' + out.sku + ')');\nconst SEMPRE = ['Semantic_Tagging_Status', 'Copy_Generation_Status', 'Last_AI_Run', 'Semantic_Regen_Trigger'];\nconst pieno = (v) => {\n  if (v === undefined || v === null) return false;\n  if (typeof v === 'string') return v.trim() !== '';\n  if (Array.isArray(v)) return v.length > 0;\n  if (typeof v === 'object') return Object.keys(v).length > 0;\n  return true;\n};\nconst fields = out.httpBody.records[0].fields;\nconst mantenuti = [];\nfor (const k of Object.keys(fields)) {\n  if (SEMPRE.indexOf(k) >= 0) continue;\n  if (pieno(rawFields[k])) { delete fields[k]; mantenuti.push(k); }\n}\n// 17/11/2026: «Pronto» e i vecchi lettori guardano ancora `Listing_Title`, che nessun flusso scrive più. Se il capo non ha un titolo vecchio, gli si dà lo stesso testo di `Title_Vinted_V2` (solo se vuoto, come ogni altro campo).\nconst titoloV2 = String(fields.Title_Vinted_V2 || rawFields.Title_Vinted_V2 || '').trim();\nif (titoloV2 && !pieno(rawFields.Listing_Title) && !pieno(fields.Listing_Title)) { fields.Listing_Title = titoloV2; }\nreturn [{ json: Object.assign({}, out, { mantenuti: mantenuti }) }];\n"
+      }
+    },
+    {
+      "name": "Log_Cost_Vision",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        22448,
+        5152
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<ID_5>"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "at": "={{ $now.toISO() }}",
+            "workflow": "W7 SEMANTIC LABELLER v28.5",
+            "service": "gemini",
+            "sku": "={{ $('Extract_Product_Data').item.json.sku }}",
+            "input_tokens": "={{ (($('Call_Step1_APIyi').item.json.usage || {}).prompt_tokens || ($('Call_Step1_APIyi').item.json.usage || {}).input_tokens || 0) }}",
+            "output_tokens": "={{ (($('Call_Step1_APIyi').item.json.usage || {}).completion_tokens || ($('Call_Step1_APIyi').item.json.usage || {}).output_tokens || 0) }}",
+            "cost_usd": "={{ ((($('Call_Step1_APIyi').item.json.usage || {}).prompt_tokens || ($('Call_Step1_APIyi').item.json.usage || {}).input_tokens || 0) * 0.44 + (($('Call_Step1_APIyi').item.json.usage || {}).completion_tokens || ($('Call_Step1_APIyi').item.json.usage || {}).output_tokens || 0) * 2.64) / 1000000 }}"
+          }
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "R2_Cleanup_Keys",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        22672,
+        5152
+      ],
+      "parameters": {
+        "jsCode": "// W7 v28.5: le due foto di staging su R2 (w7-staging/<esecuzione>/<SKU>/FRONT|BACK.<ext>) si cancellano dopo la scrittura su Airtable.\n// Si cancella solo una chiave che ha esattamente quella forma. Qualunque altra cosa va alla chiave sentinella _discarded, che si sovrascrive e non contiene foto vere.\nconst f = $('R2_Key_FRONT').item.json;\nconst b = $('R2_Key_BACK').item.json;\nconst FORMA = /^w7-staging\\/[A-Za-z0-9_-]{1,40}\\/[A-Za-z0-9][A-Za-z0-9._-]{1,39}\\/(FRONT|BACK)\\.[a-z0-9]{2,5}$/;\nconst ok = (k, lato) => typeof k === 'string' && FORMA.test(k) && k.indexOf('..') < 0 && k.indexOf('/' + lato + '.') > 0;\nreturn [{ json: {\n  keyFront: ok(f.key, 'FRONT') ? f.key : 'w7-staging/_discarded/FRONT',\n  keyBack: ok(b.key, 'BACK') ? b.key : 'w7-staging/_discarded/BACK',\n} }];"
+      }
+    },
+    {
+      "name": "Delete_R2_FRONT",
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        22896,
+        5152
+      ],
+      "parameters": {
+        "operation": "delete",
+        "bucketName": "photoproducts-derived",
+        "fileKey": "={{ $json.keyFront }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Delete_R2_BACK",
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        23120,
+        5152
+      ],
+      "parameters": {
+        "operation": "delete",
+        "bucketName": "photoproducts-derived",
+        "fileKey": "={{ $('R2_Cleanup_Keys').item.json.keyBack }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Compose_Vinted_Texts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        22000,
+        5520
+      ],
+      "parameters": {
+        "jsCode": "// GENERATO da scripts/ci/sincronizza-compositore-w7.mjs. Non modificare a mano: si cambia packages/ct-data/src/testi-annuncio.js o workflows/W7_SEMANTIC_LABELLER/compose-glue.js.\n// Testi dell'annuncio Vinted (titolo e descrizione) composti in modo deterministico dai dati del capo.\n// Funzione pura: nessuna rete, nessuna scrittura, nessun LLM. Specifica: docs/features/testi-annuncio-specifica-2026-10-28.md,\n// sezione «Variante B (30/10)»: parola cercata nel titolo, dettagli veri del record, epoca da `Decade`, 9-12 hashtag da elenchi\n// chiusi e la riga «Altri della tua taglia» con gli hashtag di negozio.\n//\n// L'ingresso è l'oggetto `fields` di un record INVENTARIO con i campi per NOME (quelli che legge il preflight della Control\n// Tower), oppure `{ id, fields }`. Un campo assente, vuoto o in errore vale «dato non presente»: non si indovina mai.\n\nconst testo = (v) => {\n  if (Array.isArray(v)) v = v.find((x) => typeof x === \"string\" && x.trim());\n  if (v && typeof v === \"object\" && typeof v.name === \"string\") v = v.name;\n  if (typeof v !== \"string\") return \"\";\n  return v.replace(/\\s+/g, \" \").trim();\n};\nconst numero = (v) => (typeof v === \"number\" && Number.isFinite(v) && v > 0 ? v : null);\nconst maiuscolaIniziale = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);\nconst chiave = (s) => s.toLowerCase().normalize(\"NFD\").replace(/[̀-ͯ]/g, \"\").replace(/[^a-z0-9]/g, \"\");\n\nconst TITOLO_MAX = 80;\nconst HASHTAG_MIN = 9;\nconst HASHTAG_MAX = 12;\n/** Prefisso degli hashtag di negozio (riga «Altri della tua taglia»). */\nconst PREFISSO_NEGOZIO = \"dirtytag_\";\n\n/** Frasi che non devono mai comparire nel testo (lista vietata della specifica, più gli slogan dei testi vecchi). */\nconst FRASI_VIETATE = [\n  \"perfetto\", \"perfetta\", \"eccellenti condizioni\", \"pre-loved\", \"preloved\", \"sostenibile\", \"bellissimo\", \"bellissima\",\n  \"stupendo\", \"stupenda\", \"iconic\", \"iconico\", \"iconica\", \"rare find\", \"pezzo unico\", \"must have\", \"urla personalità\", \"urla personalita\",\n  \"dea\", \"osare\", \"statement piece\", \"find it\", \"love it\", \"get it dirty\", \"dai un'occhiata\", \"quiet luxury\", \"old money\",\n];\n\n// Marca: scritta sempre nello stesso modo. Chiave = nome senza spazi né punteggiatura.\nconst MARCHE = {\n  cpcompany: \"C.P. Company\", stoneisland: \"Stone Island\", saintlaurent: \"Saint Laurent\", ysl: \"Saint Laurent\",\n  missvvalentino: \"Miss V Valentino\", valentinomissv: \"Miss V Valentino\", emarinella: \"E. Marinella\",\n  dolcegabbana: \"Dolce & Gabbana\", dolceegabbana: \"Dolce & Gabbana\", dolceandgabbana: \"Dolce & Gabbana\",\n};\n/** Altre grafie della STESSA marca (o della sua casa) usate come hashtag. Elenco chiuso: nessun altro marchio. */\nconst MARCHE_HASHTAG_ALTRE = {\n  \"Dolce & Gabbana\": [\"dolceandgabbana\"],\n  \"Miss V Valentino\": [\"valentino\"],\n  \"Saint Laurent\": [\"ysl\"],\n};\nfunction marcaDisplay(marca) {\n  const m = testo(marca);\n  if (!m) return \"\";\n  const noto = MARCHE[chiave(m)];\n  if (noto) return noto;\n  // tutto maiuscolo: parole con la maiuscola iniziale, le sigle corte (V, DT) restano come sono\n  if (m === m.toUpperCase() && /[A-Z]/.test(m)) return m.split(\" \").map((p) => (p.length <= 2 ? p : p.charAt(0) + p.slice(1).toLowerCase())).join(\" \");\n  return m;\n}\n\nconst TIPI = { maglioncino: \"maglione\" };\n/**\n * Tipo di capo → parola che la gente cerca. Elenco CHIUSO, chiave = sottocategoria intera o sua prima parola (senza spazi).\n * `tag` = hashtag italiani, `en` = hashtag inglesi, `titoloEn` = sinonimo inglese messo nel titolo (solo dove è la parola cercata).\n */\nconst TIPO_CERCATO = {\n  maglioncino: { tag: [\"maglione\", \"maglioncino\"], en: [\"sweater\", \"knitwear\"] },\n  maglione: { tag: [\"maglione\"], en: [\"sweater\", \"knitwear\"] },\n  cardigan: { tag: [\"cardigan\"], en: [\"knitwear\"] },\n  canotta: { tag: [\"canotta\"], en: [\"tanktop\", \"top\"], titoloEn: \"tank top\" },\n  piuminolungo: { tag: [\"piumino\", \"piuminolungo\"], en: [\"downjacket\", \"puffer\"], titoloEn: \"puffer\" },\n  piumino: { tag: [\"piumino\"], en: [\"downjacket\", \"puffer\"], titoloEn: \"puffer\" },\n  abitocasual: { tag: [\"abito\", \"vestito\", \"abitocasual\"], en: [\"dress\"], titoloEn: \"dress\" },\n  abito: { tag: [\"abito\", \"vestito\"], en: [\"dress\"], titoloEn: \"dress\" },\n  vestito: { tag: [\"vestito\", \"abito\"], en: [\"dress\"], titoloEn: \"dress\" },\n  gonna: { tag: [\"gonna\"], en: [\"skirt\"] },\n  jeans: { tag: [\"jeans\"], en: [\"denim\"] },\n  pantaloni: { tag: [\"pantaloni\"], en: [\"trousers\"] },\n  pantalone: { tag: [\"pantaloni\"], en: [\"trousers\"] },\n  felpa: { tag: [\"felpa\"], en: [\"sweatshirt\"] },\n  camicia: { tag: [\"camicia\"], en: [\"shirt\"] },\n  tshirt: { tag: [\"tshirt\", \"maglietta\"], en: [\"tee\"] },\n  maglietta: { tag: [\"maglietta\", \"tshirt\"], en: [\"tee\"] },\n  polo: { tag: [\"polo\"], en: [\"poloshirt\"] },\n  giacca: { tag: [\"giacca\"], en: [\"jacket\"] },\n  giubbotto: { tag: [\"giubbotto\", \"giacca\"], en: [\"jacket\"] },\n  giubbino: { tag: [\"giubbino\", \"giacca\"], en: [\"jacket\"] },\n  cappotto: { tag: [\"cappotto\"], en: [\"coat\"] },\n  blazer: { tag: [\"blazer\", \"giacca\"], en: [\"blazer\"] },\n  gilet: { tag: [\"gilet\"], en: [\"vest\"] },\n  shorts: { tag: [\"shorts\", \"pantaloncini\"], en: [\"shorts\"] },\n  bermuda: { tag: [\"bermuda\", \"pantaloncini\"], en: [\"shorts\"] },\n  cravatta: { tag: [\"cravatta\"], en: [\"tie\"] },\n};\n/**\n * Tipo del titolo e degli hashtag. Regola «denim + pantalone = jeans»: PANT SLIM in denim → «jeans slim».\n */\nfunction tipoCercato(sub, materiale = \"\") {\n  const s = testo(sub).toLowerCase();\n  if (!s) return { tipo: \"\", tag: [], en: [], titoloEn: \"\" };\n  const prima = s.split(\" \")[0];\n  if (/^pant/.test(prima) && /denim|jeans/i.test(materiale)) {\n    const resto = s.split(\" \").slice(1).join(\" \");\n    return { tipo: `jeans${resto ? ` ${resto}` : \"\"}`, tag: [\"jeans\", ...(resto ? [`jeans${chiave(resto)}`] : []), \"pantaloni\"], en: [\"denim\"], titoloEn: \"\" };\n  }\n  const info = TIPO_CERCATO[chiave(s)] || TIPO_CERCATO[chiave(prima)] || { tag: [chiave(s)], en: [] };\n  const tag = [...info.tag];\n  if (!tag.includes(chiave(s))) tag.push(chiave(s));\n  return { tipo: TIPI[s] || s, tag, en: [...info.en], titoloEn: info.titoloEn || \"\" };\n}\n\nconst COLLO = [\"girocollo\", \"dolcevita\", \"collo alto\", \"scollo a v\", \"cappuccio\", \"zip\"];\n// Dettagli di forma (prima del materiale) e dettagli «con» (dopo il colore): elenchi CHIUSI letti da `Note Prodotto` e dalle\n// parole chiave del Semantic Profile. Ciò che non è in elenco resta nella riga «Dettagli:» con le parole del record.\nconst FORME = [[/\\bsbuff/i, \"a sbuffo\"], [/\\bcost(e|ine)\\b/i, \"a coste\"], [/\\btrecce\\b/i, \"a trecce\"], [/\\bvita alta\\b/i, \"a vita alta\"], [/\\bpiquet\\b/i, \"in piquet\"]];\nconst CON = [[/vestito integrato/i, \"con vestito integrato\"], [/\\bricam/i, \"con ricami\"], [/\\bfrange\\b/i, \"con frange\"], [/\\bpaill?ettes\\b/i, \"con paillettes\"]];\nconst MOTIVO = /\\b(fantasia\\s+[a-zàèéìòù]+|a righe|a quadri|floreale|a pois|tartan)\\b/i;\n// Parole che non portano significato (preposizioni, articoli) e sinonimi di materiale: servono a non ripetere nel titolo e nella riga del capo\n// ciò che il tipo già dice («felpa di pile» + «pile testurizzato», «jeans» + «denim»).\nconst PAROLE_VUOTE = new Set([\"di\", \"in\", \"a\", \"da\", \"e\", \"con\", \"il\", \"la\", \"lo\", \"le\", \"i\", \"gli\", \"un\", \"una\", \"del\", \"della\", \"per\"]);\nconst SINONIMI = { jeans: \"denim\", fleece: \"pile\" };\nconst paroleDi = (s) => s.toLowerCase().split(/[^a-zàèéìòù0-9]+/).filter(Boolean);\nconst radice = (p) => SINONIMI[p] || p;\n/**\n * Il testo senza le parole che compaiono già in `gia` (e senza quelle ripetute dentro il testo stesso), nell'ordine d'origine;\n * le parole vuote rimaste in testa o in coda («in» davanti a un materiale tolto) cadono. `tolte` = quante parole piene sono state tolte.\n */\nfunction senzaRipetute(testoDa, ...gia) {\n  testoDa = testo(testoDa);\n  const viste = new Set(gia.flatMap((g) => paroleDi(g || \"\")).filter((p) => !PAROLE_VUOTE.has(p)).map(radice));\n  const tenute = [];\n  let tolte = 0;\n  for (const p of paroleDi(testoDa || \"\")) {\n    if (PAROLE_VUOTE.has(p)) { tenute.push(p); continue; }\n    if (viste.has(radice(p))) { tolte++; continue; }\n    viste.add(radice(p));\n    tenute.push(p);\n  }\n  if (!tolte) return { testo: testo(testoDa), tolte: 0 }; // niente da togliere: il testo del record resta com'è (%, trattini, barre)\n  while (tenute.length && PAROLE_VUOTE.has(tenute[0])) tenute.shift();\n  while (tenute.length && PAROLE_VUOTE.has(tenute[tenute.length - 1])) tenute.pop();\n  return { testo: tenute.join(\" \"), tolte };\n}\nconst COMPOSIZIONE_INCERTA = /probabil|forse|presumibil|\\?|incert|da verificare|circa/i;\n// Materiale «composto» (parentesi, virgole, punti e virgola o più di quattro parole): non si spezza in parole, si riporta com'è su una riga\n// sua (difetto visto su CG-3256 il 30/10: «nylon trapuntato parte superiore lana misto inferiore»).\nconst materialeComposto = (m) => /[(),;]/.test(m) || m.split(\" \").length > 4;\n\n// Elenco CHIUSO dei colori in italiano: solo questi diventano hashtag (mai un colore in un'altra lingua).\nconst COLORI = [\"nero\", \"bianco\", \"grigio\", \"blu\", \"azzurro\", \"celeste\", \"rosso\", \"verde\", \"giallo\", \"beige\", \"marrone\", \"rosa\", \"viola\", \"arancione\",\n  \"multicolor\", \"kaki\", \"cachi\", \"panna\", \"crema\", \"avorio\", \"bordeaux\", \"turchese\", \"oro\", \"argento\", \"fucsia\", \"lilla\", \"senape\", \"cammello\", \"corallo\", \"ecru\"];\n// Elenco CHIUSO dei materiali che diventano hashtag (e parole del titolo quando il materiale è composto).\nconst MATERIALI = [\"cotone\", \"lino\", \"lana\", \"seta\", \"cashmere\", \"nylon\", \"poliestere\", \"viscosa\", \"velluto\", \"pelle\", \"camoscio\", \"denim\", \"pile\",\n  \"canapa\", \"alpaca\", \"mohair\", \"acrilico\", \"raso\", \"tweed\", \"jersey\", \"goretex\"];\nconst materialiIn = (m) => {\n  const parole = paroleDi(m.replace(/gore-?tex/gi, \"goretex\")).map((p) => (p === \"fleece\" ? \"pile\" : p));\n  return [...new Set(parole.filter((p) => MATERIALI.includes(p)))];\n};\n\n// Epoca SOLO da `Decade` (stima dell'AI, scritta senza paroloni: «anni 90»). Unknown o vuoto: niente epoca.\nconst EPOCHE = {\n  \"1970s\": { it: \"anni 70\", tag: [\"anni70\", \"70s\"] }, \"1980s\": { it: \"anni 80\", tag: [\"anni80\", \"80s\"] },\n  \"1990s\": { it: \"anni 90\", tag: [\"anni90\", \"90s\"] }, \"2000s\": { it: \"anni 2000\", tag: [\"anni2000\", \"2000s\"] },\n  y2k: { it: \"anni 2000\", tag: [\"anni2000\", \"y2k\"] },\n};\nfunction epocaDa(decade) {\n  const d = testo(decade).toLowerCase();\n  return EPOCHE[d] || EPOCHE[d.toUpperCase()] || null;\n}\n\nconst GENERI = [[/^(women|woman|donna|female|f)$/i, \"donna\"], [/^(men|man|uomo|male|m)$/i, \"uomo\"]];\nconst genereDa = (fields) => { const g = testo(fields.gender) || testo(fields.Gender); for (const [re, n] of GENERI) if (re.test(g)) return n; return \"\"; };\n\nconst TAGLIE_LETTERA = /^(XXS|XS|S|M|L|XL|XXL|XXXL)$/;\n/** Taglia dell'etichetta scritta per bene: le sigle in maiuscolo («s» → «S», «44 it» → «44 IT»). */\nconst tagliaDisplay = (t) => testo(t).replace(/\\b(xxxl|xxl|xl|xxs|xs|s|m|l|it|fr|uk|us|eu|de|w|uni|tu)\\b/gi, (x) => x.toUpperCase());\n\n/**\n * Hashtag di negozio per le taglie: `#dirtytag_<taglia internazionale>` da `Normalized_Size_Base` (XXS…XXL) e\n * `#dirtytag_tg<numero>` (o `#dirtytag_w<vita>l<lunghezza>` per i jeans) dalla taglia dell'etichetta.\n * Formato: solo minuscole, cifre e il trattino basso del prefisso; niente spazi, accenti o simboli.\n */\nfunction hashtagTaglia(fields) {\n  const f = fields || {};\n  const out = [];\n  const base = testo(f.Normalized_Size_Base).toUpperCase();\n  const tg = testo(f[\"Tag Size\"]).toUpperCase().replace(/\\bIT\\b/g, \"\").replace(/\\s+/g, \" \").trim();\n  if (TAGLIE_LETTERA.test(base)) out.push(base.toLowerCase());\n  else if (TAGLIE_LETTERA.test(tg)) out.push(tg.toLowerCase());\n  const wl = /\\bW\\s*(\\d{2})(?:\\s*[/x-]?\\s*L\\s*(\\d{2}))?\\b/.exec(tg);\n  if (wl) out.push(`w${wl[1]}${wl[2] ? `l${wl[2]}` : \"\"}`);\n  else if (/^\\d{1,3}([.,]5)?( ?[A-Z]{2})?$/.test(tg)) out.push(`tg${tg.replace(/[.,]/, \"_\").replace(/ /g, \"\").toLowerCase()}`);\n  return [...new Set(out)].map((t) => `#${PREFISSO_NEGOZIO}${t}`);\n}\n\n// Nome del modello: SOLO se è scritto sull'etichetta (Federico, 30/10/2026). L'unica fonte oggi è il testo della visione\n// (`AI_Vision_Description`): vale solo una frase che parla dell'etichetta, che nomina il modello e che non contiene parole di dubbio\n// o di deduzione. Un campo strutturato `Modello_Etichetta`, se un giorno esiste, ha la precedenza.\nconst DUBBIO = /probabil|forse|sembr|potrebb|dedot|dedu|presum|simil|ricord|stile|ipotes|illeggibil|non (si )?legg|incert|parzial|\\?/i;\nconst PAROLE_ETICHETTA = /etichett|cartellin|\\blabel\\b|\\btag\\b/i;\nfunction modelloDaEtichetta(fields) {\n  const f = fields || {};\n  const diretto = testo(f.Modello_Etichetta);\n  if (diretto) return diretto;\n  const t = typeof f.AI_Vision_Description === \"string\" ? f.AI_Vision_Description : \"\";\n  const marca = paroleDi(testo(f.Brand_TXT));\n  for (const frase of t.split(/(?<=[.!;])\\s+|\\n+/)) {\n    if (!PAROLE_ETICHETTA.test(frase) || DUBBIO.test(frase)) continue;\n    const m = /\\b(?:[Mm]odell?o|[Mm]odel)\\s*[:«\"“']?\\s*([A-Z][A-Za-z0-9-]{1,19}(?: [A-Z0-9][A-Za-z0-9-]{0,19})?)/.exec(frase);\n    if (!m) continue;\n    const nome = m[1].trim();\n    if (paroleDi(nome).some((p) => marca.includes(p) || COLORI.includes(p))) continue;\n    return nome;\n  }\n  return \"\";\n}\n\nconst FIT = [\n  [/\\bslim\\b/i, \"slim\"], [/\\bregolar|\\bregular\\b/i, \"regolare\"], [/\\bboxy\\b/i, \"boxy\"], [/\\boversize/i, \"oversize\"],\n  [/\\brelaxed\\b/i, \"morbida\"], [/\\bcropped\\b/i, \"corta\"], [/\\bwide leg\\b/i, \"a gamba larga\"], [/\\btapered\\b/i, \"affusolata\"],\n];\nfunction fitDa(fields) {\n  const da = testo(fields.Size_Fit);\n  for (const [re, nome] of FIT) if (da && re.test(da)) return nome;\n  const tags = Array.isArray(fields.Silhouette_Tags) ? fields.Silhouette_Tags : [];\n  for (const t of tags) {\n    if (/^(regular|straight)$/i.test(t)) continue; // non sono segnali concreti\n    for (const [re, nome] of FIT) if (re.test(String(t))) return nome;\n  }\n  return \"\";\n}\n\nconst CONDIZIONI = [\n  [/^nuovo con (etichetta|cartellino)|^new with tags/i, \"nuovo con cartellino\"],\n  [/^nuovo senza (etichetta|cartellino)|^new without tags/i, \"nuovo senza cartellino\"],\n  [/^nuovo$/i, \"nuovo\"], [/^molto buon/i, \"molto buone\"], [/^ottim|^very good/i, \"ottime\"], [/^buon|^good/i, \"buone\"],\n  [/^discret|^soddisfacent|^satisfactory/i, \"discrete\"],\n];\nconst condizioneDisplay = (c) => { for (const [re, nome] of CONDIZIONI) if (re.test(c)) return nome; return c.toLowerCase(); };\nconst CONDIZIONI_SENZA_DIFETTI = [\"ottime\", \"nuovo\", \"nuovo con cartellino\", \"nuovo senza cartellino\"];\n\n// Difetti. Due livelli (regola di Federico, 31/10/2026):\n//  - CONCRETO: macchie, sporco, buchi, strappi, aloni, odori, cuciture aperte, rotture, bruciature, tarlature, parti mancanti, ingiallimento\n//    non generico, pilling marcato. Rende incoerente una condizione «ottime»/«nuovo» e ferma il testo.\n//  - GENERICO: sbiadimento, scolorimento, discromia, lieve ingiallimento naturale, lieve pilling (invecchiamento del tessuto o del colore).\n//    Non ferma niente, ma si dichiara sotto «Difetti:» come ogni altro (onestà verso chi compra).\n// Le famiglie sono le stesse di «Build Copy Request» di P2L · Catalogo, v28.1, più aloni, rotture, bruciature, tarlature e parti mancanti.\nconst CONCRETI = [\n  /macchi(?!n)/i, /sporc/i, /\\bbuch|\\bbuco|\\bfori?\\b|\\bforo\\b/i, /strapp|lacer/i, /\\balon[ei]\\b/i, /odor|puzz|cigar|muffa/i,\n  /scucit|\\bcucitur\\w*\\s+(?:apert|cedut|rott)/i, /\\brott[oaie]\\b|\\brottur/i, /bruciat|\\bbruciacch/i, /tarlat|\\btarm/i, /chiazz/i,\n  /difettos|non\\s+funzion/i, /\\b(?:bottone|bottoni|cerniera|zip|cintura|laccio|lacci|cordino)\\b[^,;.]*\\bmanc|\\bmanc\\w*\\s+(?:un\\s+|il\\s+|i\\s+|la\\s+)?(?:bottone|bottoni|cerniera|zip|cintura|laccio|lacci|cordino)/i,\n];\nconst GENERICI = [/scolor|sbiad|discrom/i, /ingiall/i, /pelucch|pilling/i];\nconst NEGAZIONE = /\\b(?:nessun[oa]?|senza|privo di|assenza di)\\s+(?:(?:evident\\w*|visibil\\w*|particolar\\w*|alcun[oa]?|apparent\\w*|significativ\\w*|grav\\w*|rilevant\\w*|notevol\\w*|vistos\\w*|reali|concret\\w*|segni|segno|di|tracce|traccia)\\s+){0,3}(?:difett|dann|macchi|segn|usur|odor|strapp|buc|pelucch)/i;\n// «non si notano macchie», «non sono visibili strappi», «non presenta buchi né macchie»; «macchie assenti», «strappi non presenti».\nconst NEGAZIONE_NON = /\\bnon\\s+(?:(?:si|sono|è|e|c['’]è|ci|possibile|valutare|determinare|escludere|accertare|confermare|individuare|distinguere|distinguibil[ei]|eventual[ei]|presenta|presentano|notano|nota|vedono|vede|visibil[ei]|evident[ei]|rilevat\\w+|riscontrat\\w+|osservat\\w+|segni|segno|di|alcun[ao]?|particolar\\w+|apparent\\w+|significativ\\w+|presenti|ha|hanno|mostra)\\s+){1,5}(?:macchi|strapp|buc|fori|foro|scucit|odor|difett|dann|alon|sporc|rott|chiazz)/i;\nconst NEGAZIONE_DOPO = /(?:macchi\\w*|strapp\\w*|buch\\w*|buco|fori|odor\\w*|alon\\w*|difett\\w*|dann\\w*)\\s+(?:assent\\w+|non\\s+(?:present\\w+|visibil\\w+|rilevat\\w+))/i;\nconst negata = (c) => NEGAZIONE.test(c) || NEGAZIONE_NON.test(c) || NEGAZIONE_DOPO.test(c);\n// Una negazione copre la sua parte di frase, non quella dopo «ma», «però», «tranne»…: «non presenta strappi ma una macchia» ha una macchia.\nconst parti = (c) => c.split(/\\s+(?:ma|però|pero|tuttavia|eccetto|tranne|salvo)\\s+/i);\nconst LIEVE = /\\b(?:liev\\w*|legger\\w*|minim\\w*|naturale|naturali|dovut\\w+\\s+(?:all['’]|al\\s)\\w+|dell['’]età|del tempo|d['’]epoca|normale)\\b/i;\nconst LOCALIZZATO = /\\bsu(?:l|lla|lle|i|llo|gli)\\b|\\bsotto\\b|\\bnei\\b|\\bnel\\b|\\bnella\\b|\\bvicino\\b|colletto|ascell|polsin|polsi\\b|\\bzon[ae]\\b/i;\nconst MARCATO = /\\b(?:marcat\\w*|evident\\w*|diffus\\w*|abbondant\\w*|molto|forte|fort[ei]|pesant\\w*|vistos\\w*|accentuat\\w*|notevol\\w*)\\b/i;\nconst unDifetto = (p) => !negata(p) && (CONCRETI.some((re) => re.test(p)) || GENERICI.some((re) => re.test(p)));\nconst unConcreto = (p) => {\n  if (negata(p)) return false;\n  if (CONCRETI.some((re) => re.test(p))) return true;\n  if (/ingiall/i.test(p) && (!LIEVE.test(p) || LOCALIZZATO.test(p))) return true;\n  if (/pelucch|pilling/i.test(p) && MARCATO.test(p)) return true;\n  return false;\n};\n/** La frase parla di un difetto o di usura (da dichiarare sotto «Difetti:»). */\nconst difettoIn = (clausola) => parti(String(clausola || \"\")).some(unDifetto);\n/** La frase parla di un difetto CONCRETO: è l'unico che rende incoerenti le condizioni «ottime»/«nuovo». */\nconst difettoConcreto = (clausola) => parti(String(clausola || \"\")).some(unConcreto);\nconst clausole = (s) => s.split(/\\s*(?:,|;|\\s-\\s|\\n)\\s*/).map((c) => c.trim()).filter(Boolean);\n/** Le frasi delle fonti che parlano di un difetto (con `soloConcreti`, solo di quelli concreti), in ordine e senza doppioni. */\nfunction rilevaDifetti(fonti, { soloConcreti = false } = {}) {\n  const giudica = soloConcreti ? difettoConcreto : difettoIn;\n  const out = [];\n  for (const fonte of fonti || []) for (const c of clausole(String(fonte || \"\"))) if (giudica(c) && !out.some((d) => d.toLowerCase() === c.toLowerCase())) out.push(c);\n  return out;\n}\n\nconst SEGNAPOSTO = /^(?:x+|n\\/?a|nd|null|undefined|nessuno|tbd|todo|\\.+|-+)$/i;\nconst GARMENT_EN = /\\b(?:coat|jacket|parka|sweater|sweatshirt|hoodie|shirt|tee|t-shirt|pants|jeans|dress|skirt|vest|fleece|cardigan|blazer|shorts|trousers)\\b/i;\n/**\n * Ripulisce le voci di difetto: toglie in testa i valori spuri (un tipo di capo inglese: «hickman coat piccola macchia» -> «piccola macchia»; un materiale che il\n * capo non ha: «lana piccola macchia» su un cotone) e le voci ripetute o contenute in un'altra (resta la piu' corta). L'ordine d'origine si tiene.\n */\nfunction pulisciDifetti(lista, materiale = \"\") {\n  const mat = String(materiale || \"\").toLowerCase();\n  const pulite = [];\n  for (const d0 of lista || []) {\n    let d = String(d0).trim();\n    const g = GARMENT_EN.exec(d);\n    if (g && g.index + g[0].length < d.length && !difettoConcreto(d.slice(0, g.index + g[0].length))) d = d.slice(g.index + g[0].length).trim();\n    for (;;) {\n      const prima = /^([a-zàèéìòù]+)\\s+(.+)$/i.exec(d);\n      if (!prima || !MATERIALI.includes(prima[1].toLowerCase()) || mat.includes(prima[1].toLowerCase()) || !difettoIn(prima[2])) break;\n      d = prima[2].trim();\n    }\n    if (d) pulite.push(d);\n  }\n  const out = [];\n  for (const d of pulite) {\n    const k = d.toLowerCase();\n    if (out.some((o) => o.toLowerCase() === k)) continue;\n    out.push(d);\n  }\n  // una voce contenuta in un'altra la sostituisce se piu' corta\n  return out.filter((d, i) => !out.some((o, j) => j !== i && o.length < d.length && d.toLowerCase().includes(o.toLowerCase())));\n}\n\n/** Stagione dal testo: «SPRING SUMMER 2003» -> «SS 2003». Solo se c'è un anno esplicito. */\nfunction stagioneDa(...fonti) {\n  for (const f of fonti) {\n    const t = testo(f);\n    const m = /(spring\\s*[\\/&-]?\\s*summer|primavera\\s*[\\/&-]?\\s*estate|\\bss|autumn\\s*[\\/&-]?\\s*winter|fall\\s*[\\/&-]?\\s*winter|autunno\\s*[\\/&-]?\\s*inverno|\\baw|\\bfw)\\s*'?\\s*(\\d{4}|\\d{2})\\b/i.exec(t);\n    if (m) {\n      const anno = m[2].length === 2 ? (Number(m[2]) > 30 ? `19${m[2]}` : `20${m[2]}`) : m[2];\n      return `${/^(spring|prim|ss)/i.test(m[1]) ? \"SS\" : \"FW\"} ${anno}`;\n    }\n  }\n  return \"\";\n}\n\nfunction profilo(fields) {\n  const p = fields.Semantic_Profile;\n  if (p && typeof p === \"object\") return p;\n  if (typeof p !== \"string\") return {};\n  try { const o = JSON.parse(p); return o && typeof o === \"object\" ? o : {}; } catch { return {}; }\n}\n\nconst ETICHETTE_SOPRA = [\"spalle\", \"torace\", \"lunghezza\", \"maniche\"];\nconst ETICHETTE_PG = [\"vita\", \"cavallo\", \"lunghezza\", \"orlo\"];\nconst PREFISSI_SOPRA = [\"MF\", \"CG\", \"CAM\", \"TT\", \"AE\"];\nfunction misure(fields, sku) {\n  const v = [\"A (cm)\", \"B (cm)\", \"C (cm)\", \"D (cm)\"].map((k) => numero(fields[k]));\n  if (v.every((x) => x === null)) return { riga: \"\", usate: [] };\n  const prefisso = (sku.split(\"-\")[0] || \"\").toUpperCase();\n  const sopra = PREFISSI_SOPRA.includes(prefisso);\n  if (!sopra && prefisso !== \"PG\") return { riga: \"\", usate: [], avviso: `categoria ${prefisso || \"sconosciuta\"}: non so che cosa misurano A, B, C, D` };\n  const nomi = sopra ? ETICHETTE_SOPRA : ETICHETTE_PG;\n  const parti = v.map((x, i) => (x === null ? null : `${nomi[i]} ${x} cm`)).filter(Boolean);\n  return { riga: `${sopra ? \"Misure a piatto\" : \"Misure\"}: ${parti.join(\", \")}.`, usate: v.filter((x) => x !== null) };\n}\n\n/**\n * Hashtag dell'annuncio, da elenchi CHIUSI e in ordine di priorità: marca, tipo IT, tipo EN, materiale, epoca, colore, genere,\n * poi grafie della stessa marca, altri tipi, epoca EN, motivo e combinazioni tipo+genere / tipo+materiale. Al massimo 12.\n */\nfunction costruisciHashtag({ marca, tipo, materiali, epoca, colori, genere, motivo }) {\n  const marcaTag = chiave(marca);\n  const candidati = [\n    marcaTag, tipo.tag[0], tipo.en[0], ...materiali.slice(0, 2), epoca ? epoca.tag[0] : \"\", ...colori, genere,\n    ...(MARCHE_HASHTAG_ALTRE[marca] || []), ...tipo.tag.slice(1), ...tipo.en.slice(1), epoca ? epoca.tag[1] : \"\",\n    epoca && marcaTag.length <= 10 ? `${marcaTag}vintage` : \"\",\n    ...(motivo ? [chiave(motivo.split(\" \")[0]), chiave(motivo)] : []),\n    genere && tipo.tag[0] ? `${tipo.tag[0]}${genere}` : \"\",\n    ...materiali.filter((m) => ![\"denim\", \"cotone\"].includes(m) && !(tipo.tag[0] || \"\").includes(m)).slice(0, 1).map((m) => (tipo.tag[0] ? `${tipo.tag[0]}${m}` : \"\")),\n  ];\n  const visti = new Set();\n  const out = [];\n  for (const c of candidati) {\n    const t = chiave(c || \"\");\n    if (!t || t.length < 2 || t.length > 25 || visti.has(t)) continue; // una sottocategoria lunga non diventa un hashtag illeggibile\n    visti.add(t);\n    out.push(`#${t}`);\n    if (out.length === HASHTAG_MAX) break;\n  }\n  return out;\n}\n\nconst MOTIVI = {\n  manca_marca: \"manca la marca\", manca_tipo: \"manca il tipo di capo\", manca_taglia: \"manca la taglia\", manca_colore: \"manca il colore\",\n  manca_condizioni: \"mancano le condizioni\",\n};\n\n/**\n * @param {{ id?: string, fields?: Record<string, unknown> } | Record<string, unknown>} record\n * @returns {{ ok: boolean, title: string|null, description: string|null, hashtags: string[], hashtagTaglia: string[],\n *   problemi: { codice: string, messaggio: string }[], avvisi: string[] }}\n */\nfunction componiTestiAnnuncio(record) {\n  const fields = record && record.fields && !Array.isArray(record.fields) ? record.fields : record || {};\n  const problemi = [];\n  const avvisi = [];\n  const manca = (codice) => problemi.push({ codice, messaggio: MOTIVI[codice] });\n  const sku = testo(fields.SKU);\n  const prof = profilo(fields);\n\n  const marca = marcaDisplay(fields.Brand_TXT);\n  const materiale = testo(fields.Materiale).toLowerCase();\n  const incerta = materiale ? COMPOSIZIONE_INCERTA.test(materiale) : false;\n  const cercato = tipoCercato(fields[\"Sub-Category_TXT\"], incerta ? \"\" : materiale);\n  const tipo = cercato.tipo;\n  const taglia = tagliaDisplay(fields[\"Tag Size\"]);\n  const colore = testo(fields.Colors_TXT).toLowerCase().replace(/\\s*[,/;]\\s*/g, \" e \");\n  const condRaw = testo(fields.Condizione);\n  if (!marca) manca(\"manca_marca\");\n  if (!tipo) manca(\"manca_tipo\");\n  if (!taglia) manca(\"manca_taglia\");\n  if (!colore) manca(\"manca_colore\");\n  if (!condRaw) manca(\"manca_condizioni\");\n\n  const note = testo(fields[\"Note Prodotto\"]);\n  const difettiTesto = testo(fields.Difetti);\n  const wear = Array.isArray(prof.wear_notes) ? prof.wear_notes.map(testo) : [];\n\n  // difetti: dalle sole fonti del record, con le parole del record\n  // Si scrivono solo i difetti CONCRETI, puliti e senza doppioni (regola del 31/10/2026): l'usura generica (sbiadimento naturale) non e' un difetto\n  // da annunciare, la condizione basta. Resta riconosciuta come tale (`difettoIn`) per non finire nelle righe «Dettagli».\n  const difetti = pulisciDifetti(rilevaDifetti([difettiTesto, note, ...wear], { soloConcreti: true }), materiale);\n  const condizioni = condRaw ? condizioneDisplay(condRaw) : \"\";\n  // solo i difetti CONCRETI contraddicono «ottime»/«nuovo»: l'usura generica (sbiadimento naturale) si dichiara ma non ferma\n  const concreti = difetti;\n  if (concreti.length && CONDIZIONI_SENZA_DIFETTI.includes(condizioni)) {\n    problemi.push({ codice: \"condizioni_incoerenti\", messaggio: `condizioni «${condizioni}» ma il record segnala difetti (${concreti.join(\"; \")})` });\n  }\n\n  // colore del testo = Colors_TXT: se il titolo già sul record cita un altro colore ci si ferma\n  const titoloEsistente = testo(fields.Title_Vinted_V2) || testo(fields.Listing_Title);\n  if (colore && titoloEsistente) {\n    const nelTitolo = COLORI.filter((c) => new RegExp(`\\\\b${c}\\\\b`, \"i\").test(titoloEsistente));\n    if (nelTitolo.length && !nelTitolo.some((c) => colore.includes(c)) && !/multicolor/.test(colore)) {\n      problemi.push({ codice: \"colore_incoerente\", messaggio: `il colore del record è «${colore}» ma il titolo attuale dice «${nelTitolo.join(\", \")}»` });\n    }\n  }\n\n  // dettagli dal record (elenchi chiusi)\n  const keywords = (Array.isArray(prof.category_keywords) ? prof.category_keywords : []).map((k) => String(k).toLowerCase());\n  const fontiDettagli = [note, ...keywords].join(\" | \");\n  const collo = COLLO.find((c) => keywords.includes(c)) || \"\";\n  const forme = FORME.filter(([re]) => re.test(fontiDettagli)).map(([, f]) => f);\n  const con = CON.filter(([re]) => re.test(fontiDettagli)).map(([, f]) => f);\n  const motivo = (MOTIVO.exec(note) || [])[1]?.toLowerCase() || \"\";\n  const stagione = stagioneDa(fields[\"Year/Season\"], note);\n  const epoca = epocaDa(fields.Decade);\n  const tempo = stagione || (epoca ? epoca.it : \"\");\n  const fit = fitDa(fields);\n  const genere = genereDa(fields);\n  const modello = modelloDaEtichetta(fields);\n  const composto = materiale && !incerta && materialeComposto(materiale);\n  const materiali = materiale && !incerta ? materialiIn(materiale) : [];\n\n  // titolo: [marca] [tipo] [modello] [tipo EN] [forma] [materiale] [colore] [con…] [motivo] [genere] tg [taglia], [stagione | epoca]\n  // se supera 80 si tolgono, in quest'ordine: dettagli «con», tipo EN, forma, materiale, modello, motivo, genere, epoca. Mai marca, tipo, colore, taglia.\n  const formaTitolo = senzaRipetute([collo, ...forme].filter(Boolean).join(\" \"), tipo).testo;\n  const materialeTitolo = !materiale || incerta ? \"\" : composto ? materiali.slice(0, 2).join(\" e \") : materiale;\n  const titoloCon = (o) => {\n    const mat = o.materiale ? senzaRipetute(materialeTitolo, tipo, o.forma ? formaTitolo : \"\").testo : \"\";\n    const corpo = [marca, tipo, o.modello && modello, o.en && cercato.titoloEn, o.forma && formaTitolo, mat, colore,\n      o.con && con.join(\" \"), o.motivo && motivo, o.genere && genere].filter(Boolean).join(\" \");\n    return `${corpo} tg ${taglia}${o.tempo && tempo ? `, ${tempo}` : \"\"}`;\n  };\n  const ordineTolti = [\"con\", \"en\", \"forma\", \"materiale\", \"modello\", \"motivo\", \"genere\", \"tempo\"];\n  const opz = Object.fromEntries(ordineTolti.map((k) => [k, true]));\n  let title = null;\n  if (marca && tipo && taglia && colore) {\n    title = titoloCon(opz);\n    for (const k of ordineTolti) {\n      if (title.length <= TITOLO_MAX) break;\n      opz[k] = false;\n      title = titoloCon(opz);\n    }\n    if (title.length > TITOLO_MAX) {\n      title = null;\n      problemi.push({ codice: \"titolo_troppo_lungo\", messaggio: `il titolo supera ${TITOLO_MAX} caratteri anche senza i dettagli` });\n    }\n  }\n\n  // descrizione: riga del capo. Il materiale semplice non ripete ciò che il tipo già dice («felpa di pile» + «pile testurizzato»);\n  // quello composto va su una riga sua, com'è scritto nel record.\n  const colloNuovo = senzaRipetute(collo, tipo).testo;\n  const formeNuove = senzaRipetute(forme.join(\" \"), tipo, colloNuovo).testo;\n  const capoBase = [tipo, colloNuovo, formeNuove].filter(Boolean).join(\" \");\n  const residuo = materiale && !incerta && !composto ? senzaRipetute(materiale, capoBase) : { testo: \"\", tolte: 0 };\n  const unione = residuo.testo && MATERIALI.includes(paroleDi(residuo.testo)[0]) ? \" in \" : \" \";\n  const righeCapo = [maiuscolaIniziale(residuo.tolte && residuo.testo ? `${capoBase}${unione}${residuo.testo}` : capoBase)];\n  if (motivo) righeCapo.push(motivo);\n  if (materiale && incerta) righeCapo.push(\"composizione da verificare\");\n  else if (residuo.testo && !residuo.tolte) righeCapo.push(residuo.testo);\n  righeCapo.push(colore);\n\n  // riga «Dettagli:»: le frasi della nota che non sono difetti, stagione o motivo e che dicono qualcosa di nuovo, con le parole del record\n  const giaDetto = [capoBase, materiale, colore, motivo].join(\" \");\n  const dettagli = [];\n  for (let c of clausole(note)) {\n    if (difettoIn(c) || stagioneDa(c) || (motivo && c.toLowerCase() === motivo)) continue;\n    if (SEGNAPOSTO.test(c) || c.replace(/[^\\p{L}\\p{N}]/gu, \"\").length < 2) continue; // «x», «n/a», «-»: segnaposto, non un dettaglio\n    if (c === c.toUpperCase()) c = c.toLowerCase();\n    if (paroleDi(c)[0] && paroleDi(tipo)[0] === paroleDi(c)[0]) c = c.replace(/^\\S+\\s*/, \"\");\n    for (const f of forme) c = c.replace(new RegExp(`\\\\b${f}\\\\b`, \"i\"), \" \");\n    c = c.replace(/\\s+/g, \" \").trim();\n    if (!c || !senzaRipetute(c, giaDetto).testo) continue;\n    if (paroleDi(c).every((p) => PAROLE_VUOTE.has(p) || paroleDi(giaDetto).includes(p))) continue;\n    dettagli.push(c.charAt(0).toLowerCase() + c.slice(1));\n  }\n\n  const m = misure(fields, sku);\n  if (m.avviso) avvisi.push(m.avviso);\n  const cond = `Condizioni: ${condizioni}${difetti.length ? `. Difetti: ${difetti.map((d) => d.toLowerCase()).join(\"; \")}` : \", senza difetti\"}.`;\n\n  const colori = colore.split(/\\s+e\\s+|\\s+/).filter((c) => COLORI.includes(c));\n  const hashtags = title ? costruisciHashtag({ marca, tipo: cercato, materiali, epoca, colori, genere, motivo }) : [];\n  if (title && hashtags.length < HASHTAG_MIN) avvisi.push(`solo ${hashtags.length} hashtag pertinenti (ne servono ${HASHTAG_MIN}): mancano dati nel record (epoca, genere, materiale)`);\n  const negozio = hashtagTaglia(fields);\n\n  const description = [\n    `${marca}${modello ? `, modello ${modello}` : \"\"}${tempo ? `, ${tempo}` : \"\"}.`,\n    `${righeCapo.filter(Boolean).join(\", \")}.`,\n    ...(composto ? [`Materiale: ${materiale}.`] : []),\n    ...(dettagli.length ? [`Dettagli: ${dettagli.join(\", \")}.`] : []),\n    \"\",\n    `Taglia ${taglia}${fit ? `, vestibilità ${fit}` : \"\"}.`,\n    ...(m.riga ? [m.riga] : []),\n    \"\",\n    cond,\n    \"Igienizzato prima della spedizione.\",\n    // Decisione 04/11/2026: lo SKU è nella descrizione, così il Sentinel abbina l'annuncio al capo per SKU (Vinted non lo espone altrove).\n    ...(sku ? [`Rif. ${sku}`] : []),\n    ...(hashtags.length ? [\"\", hashtags.join(\" \")] : []),\n    ...(negozio.length ? [`Altri della tua taglia: ${negozio.join(\" \")}`] : []),\n  ].join(\"\\n\");\n\n  // controlli prima dell'uso\n  if (title) {\n    const tutto = `${title}\\n${description}`.toLowerCase();\n    const vietata = FRASI_VIETATE.find((f) => new RegExp(`(^|[^\\\\p{L}])${f}([^\\\\p{L}]|$)`, \"iu\").test(tutto));\n    if (vietata) problemi.push({ codice: \"frase_vietata\", messaggio: `il record contiene una parola non ammessa nei testi: «${vietata}»` });\n    if (!title.toLowerCase().includes(colore) || !description.toLowerCase().includes(colore)) problemi.push({ codice: \"colore_incoerente\", messaggio: \"il colore del testo non coincide con Colors_TXT\" });\n    const nelTesto = [...m.riga.matchAll(/\\d+/g)].map((x) => Number(x[0]));\n    if (nelTesto.some((n) => !m.usate.includes(n))) problemi.push({ codice: \"misura_inventata\", messaggio: \"una misura del testo non è nel record\" });\n    const coloriHashtag = hashtags.map((h) => h.slice(1)).filter((h) => COLORI.includes(h));\n    if (coloriHashtag.some((c) => !colori.includes(c))) problemi.push({ codice: \"colore_incoerente\", messaggio: \"un hashtag di colore non è il colore del record\" });\n    if ([...hashtags, ...negozio].some((h) => !/^#[a-z0-9_]{2,40}$/.test(h))) problemi.push({ codice: \"hashtag_non_valido\", messaggio: \"un hashtag ha spazi o caratteri non ammessi\" });\n  }\n\n  if (problemi.length) return { ok: false, title: null, description: null, hashtags: [], hashtagTaglia: [], problemi, avvisi };\n  return { ok: true, title, description, hashtags, hashtagTaglia: negozio, problemi: [], avvisi };\n}\n\n// ---- Colla di W7 (v28.5, strada 1): il testo lo compone lo stesso codice della Control Tower, W7 non chiama più il modello per i testi ----\n// Ingresso: l'uscita di Build_Update_Payload ({ httpBody, record_id, sku }). Uscita: lo stesso oggetto con Title_Vinted_V2 e\n// Description_Vinted_V2 composti, se il compositore dice ok. Se non è ok i due testi non si scrivono e Copy_Generation_Status resta com'è.\nconst base = $input.first().json;\nconst raw = $('Search_INVENTARIO').item.json;\nconst rawFields = raw.fields || raw;\nconst payload = base.httpBody.records[0].fields;\nconst record = Object.assign({}, rawFields, {\n  Semantic_Profile: payload.Semantic_Profile,\n  Silhouette_Tags: payload.Silhouette_Tags,\n  Size_Fit: payload.Size_Fit,\n  Normalized_Size_Base: payload.Normalized_Size_Base,\n});\nif (payload.Decade) record.Decade = payload.Decade;\nconst risultato = componiTestiAnnuncio(record);\nif (risultato.ok) {\n  payload.Title_Vinted_V2 = risultato.title;\n  payload.Description_Vinted_V2 = risultato.description;\n  payload.Copy_Generation_Status = 'completed';\n}\nreturn [{ json: Object.assign({}, base, {\n  compose: { ok: risultato.ok, problemi: risultato.problemi, avvisi: risultato.avvisi },\n}) }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule_Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build_Formula",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build_Formula": {
+      "main": [
+        [
+          {
+            "node": "Search_INVENTARIO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search_INVENTARIO": {
+      "main": [
+        [
+          {
+            "node": "IF_Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF_Empty": {
+      "main": [
+        [
+          {
+            "node": "Loop_Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop_Records": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Extract_Product_Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract_Product_Data": {
+      "main": [
+        [
+          {
+            "node": "Build_Size_Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build_Size_Key": {
+      "main": [
+        [
+          {
+            "node": "Lookup_SIZE_GUIDE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup_SIZE_GUIDE": {
+      "main": [
+        [
+          {
+            "node": "Merge_Size_Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge_Size_Data": {
+      "main": [
+        [
+          {
+            "node": "IF_Size_OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF_Size_OK": {
+      "main": [
+        [
+          {
+            "node": "Mark_Processing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update_Skip_Size",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update_Skip_Size": {
+      "main": [
+        [
+          {
+            "node": "Loop_Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark_Processing": {
+      "main": [
+        [
+          {
+            "node": "Download_FRONT",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build_Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download_FRONT": {
+      "main": [
+        [
+          {
+            "node": "R2_Key_FRONT",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build_Drive_Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download_BACK": {
+      "main": [
+        [
+          {
+            "node": "R2_Key_BACK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build_Drive_Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build_Step1_Prompt": {
+      "main": [
+        [
+          {
+            "node": "Call_Step1_APIyi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call_Step1_APIyi": {
+      "main": [
+        [
+          {
+            "node": "Parse_Step1_Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build_Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop_Back": {
+      "main": [
+        [
+          {
+            "node": "Loop_Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error_Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build_Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build_Error_Log": {
+      "main": [
+        [
+          {
+            "node": "Log_to_Pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log_to_Pipeline": {
+      "main": [
+        [
+          {
+            "node": "Update_Error_Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build_Drive_Error_Log": {
+      "main": [
+        [
+          {
+            "node": "Log_Drive_Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log_Drive_Error": {
+      "main": [
+        [
+          {
+            "node": "Update_Drive_Error_Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update_Drive_Error_Status": {
+      "main": [
+        [
+          {
+            "node": "Loop_Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "R2_Key_FRONT": {
+      "main": [
+        [
+          {
+            "node": "Put_R2_FRONT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Put_R2_FRONT": {
+      "main": [
+        [
+          {
+            "node": "Upload_FRONT_imgbb",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload_FRONT_imgbb": {
+      "main": [
+        [
+          {
+            "node": "Download_BACK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "R2_Key_BACK": {
+      "main": [
+        [
+          {
+            "node": "Put_R2_BACK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Put_R2_BACK": {
+      "main": [
+        [
+          {
+            "node": "Upload_BACK_imgbb",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload_BACK_imgbb": {
+      "main": [
+        [
+          {
+            "node": "Build_Step1_Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse_Step1_Response": {
+      "main": [
+        [
+          {
+            "node": "Build_Update_Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build_Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build_Update_Payload": {
+      "main": [
+        [
+          {
+            "node": "Compose_Vinted_Texts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose_Vinted_Texts": {
+      "main": [
+        [
+          {
+            "node": "Write_Only_If_Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write_Only_If_Empty": {
+      "main": [
+        [
+          {
+            "node": "Update_INVENTARIO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update_INVENTARIO": {
+      "main": [
+        [
+          {
+            "node": "Log_Cost_Vision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build_Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log_Cost_Vision": {
+      "main": [
+        [
+          {
+            "node": "R2_Cleanup_Keys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "R2_Cleanup_Keys": {
+      "main": [
+        [
+          {
+            "node": "Delete_R2_FRONT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete_R2_FRONT": {
+      "main": [
+        [
+          {
+            "node": "Delete_R2_BACK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete_R2_BACK": {
+      "main": [
+        [
+          {
+            "node": "Loop_Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update_Error_Status": {
+      "main": [
+        [
+          {
+            "node": "Loop_Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

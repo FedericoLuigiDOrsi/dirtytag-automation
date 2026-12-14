@@ -1,0 +1,502 @@
+{
+  "name": "DT · Pricing Engine v2 (classifier)",
+  "nodes": [
+    {
+      "name": "Cron · Daily 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -3360,
+        1072
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read · INVENTARIO",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -3136,
+        1072
+      ],
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id",
+          "cachedResultName": "DirtyTag 3.0 (AI)"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_2",
+          "mode": "id",
+          "cachedResultName": "INVENTARIO"
+        },
+        "filterByFormula": "AND(OR({Pricing_State}='MONITORING', {Pricing_State}=BLANK()), NOT({Tier}=BLANK()), {Product_Status}='LISTING_DONE', {Sold_Date}='')",
+        "options": {}
+      }
+    },
+    {
+      "name": "Build · Classify Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2688,
+        1072
+      ],
+      "parameters": {
+        "jsCode": "// Build · Classify Payload (Run Once for All Items)\n// Mappa INVENTARIO (produzione) -> ListingState[] per POST /api/classify.\n// Floor UNICO (F3): passa € Minimo come pricing_floor_custom. Se assente/0 -> null -> edge fa fallback max(tier_floor, costo*1.3).\n// listed_at: usa Vinted_Listed_At se presente, altrimenti fallback Sentinel_First_Date (proxy).\n// SOLO CAPI ATTIVI: si classificano solo gli SKU con almeno una riga ACTIVE in VINTED_WARDROBE\n// (nodo 'Read · VINTED_WARDROBE (ACTIVE)'). Nascosti/venduti/non registrati vengono scartati qui.\nconst active = new Set();\nfor (const w of $input.all()) {\n  const wf = w.json.fields || w.json;\n  if (wf.SKU && (wf.Listing_Status?.name || wf.Listing_Status) === 'ACTIVE') active.add(String(wf.SKU));\n}\nconst listings = [];\nfor (const it of $items('Read · INVENTARIO')) {\n  const f = it.json.fields || it.json;\n  const sku = f.SKU;\n  const tier = (f.Tier && typeof f.Tier === 'object') ? f.Tier.name : f.Tier;\n  if (!sku || !tier) continue;\n  if (!active.has(String(sku))) continue;\n  const p0 = Number(f['€ Iniziale']) || Number(f.Vinted_Current_Price) || 0;\n  const current = Number(f.Vinted_Current_Price) || p0;\n  if (!p0 || !current) continue;\n  const listed_at = f.Vinted_Listed_At || f.Sentinel_First_Date || '2026-01-01';\n  listings.push({\n    id: String(sku),\n    tier,\n    listed_at: String(listed_at).slice(0, 10),\n    pricing_p0: p0,\n    pricing_current: current,\n    pricing_floor_custom: Number(f['€ Minimo']) || null,\n    pricing_lock: false,\n    season_tags: [],\n    snapshot_today: {\n      views_total: Number(f.Sentinel_Last_Views) || 0,\n      likes_total: Number(f.Sentinel_Last_Likes) || 0,\n    },\n  });\n}\nconst out = [];\nfor (let i = 0; i < listings.length; i += 50) out.push({ json: { listings: listings.slice(i, i + 50) } });\nreturn out;"
+      }
+    },
+    {
+      "name": "POST · /api/classify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2464,
+        1072
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://host-1.example/api/classify",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ listings: $json.listings }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "name": "Map · Decisions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2240,
+        1072
+      ],
+      "parameters": {
+        "jsCode": "// Map · Decisions -> PRICING_QUEUE (Run Once for All Items)\n// Prende le decisioni del classifier, scarta NO_OP, costruisce le proposte HITL\n// + i campi per aggiornare lo stato su INVENTARIO (idempotenza).\nconst recs = $items('Read · INVENTARIO');\nconst bySku = {};\nfor (const r of recs) {\n  const f = r.json.fields || r.json;\n  if (f.SKU) bySku[f.SKU] = { id: r.json.id || f.id, f };\n}\nconst today = new Date().toISOString().slice(0, 10);\nconst out = [];\nfor (const it of $input.all()) {\n  for (const d of (it.json.decisions || [])) {\n    if (!d || d.action === 'NO_OP') continue;\n    const rec = bySku[d.id] || {};\n    const f = rec.f || {};\n    out.push({ json: {\n      recordId: rec.id || null,\n      sku: d.id,\n      Proposed_Action: d.action,\n      Demand_State: d.state,\n      Current_Price: Number(f.Vinted_Current_Price) || null,\n      Proposed_Price: d.new_price,\n      Confidence: d.requires_approval ? 0.6 : 0.9,\n      Notes: d.reason,\n      Created_At: today,\n      Pricing_State: 'PROPOSED',\n      Pricing_LastAction: today,\n      Pricing_ActionCount: (Number(f.Pricing_ActionCount) || 0) + 1,\n    }});\n  }\n}\nreturn out;"
+      },
+      "alwaysOutputData": false
+    },
+    {
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -2016,
+        1072
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "name": "Create · PRICING_QUEUE",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -1856,
+        1280
+      ],
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id",
+          "cachedResultName": "DirtyTag 3.0 (AI)"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_3",
+          "mode": "id",
+          "cachedResultName": "PRICING_QUEUE"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "SKU": "={{ $json.sku }}",
+            "Proposed_Action": "={{ $json.Proposed_Action }}",
+            "Current_Price": "={{ $json.Current_Price }}",
+            "Proposed_Price": "={{ $json.Proposed_Price }}",
+            "Demand_State": "={{ $json.Demand_State }}",
+            "Confidence": "={{ $json.Confidence }}",
+            "Notes": "={{ $json.Notes }}",
+            "Created_At": "={{ $json.Created_At }}",
+            "Product": "={{ $json.recordId ? [$json.recordId] : [] }}"
+          },
+          "matchingColumns": []
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "name": "Update · INVENTARIO State",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -1664,
+        1280
+      ],
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id",
+          "cachedResultName": "DirtyTag 3.0 (AI)"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_2",
+          "mode": "id",
+          "cachedResultName": "INVENTARIO"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Loop Over Items').item.json.recordId }}",
+            "Pricing_State": "={{ $('Loop Over Items').item.json.Pricing_State }}",
+            "Pricing_LastAction": "={{ $('Loop Over Items').item.json.Pricing_LastAction }}",
+            "Pricing_ActionCount": "={{ $('Loop Over Items').item.json.Pricing_ActionCount }}"
+          },
+          "matchingColumns": [
+            "id"
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "name": "Telegram · Notifica HITL",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1760,
+        1056
+      ],
+      "parameters": {
+        "chatId": "__TELEGRAM_CHAT_ID_REDATTO__",
+        "text": "=🏷️ *Pricing Engine v2* — proposte pronte\n\n*{{ $('Map · Decisions').all().length }}* prezzi da revisionare oggi.\n\n👉 Control Tower:\nhttps://host-2.example\n\n👉 Coda Pricing (HITL) diretta:\nhttps://host-2.example/#/pricing",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "name": "Read · VINTED_WARDROBE (ACTIVE)",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -2912,
+        1072
+      ],
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id",
+          "cachedResultName": "DirtyTag 3.0 (AI)"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_4",
+          "mode": "id",
+          "cachedResultName": "VINTED_WARDROBE"
+        },
+        "filterByFormula": "{Listing_Status}='ACTIVE'",
+        "options": {
+          "fields": [
+            "SKU",
+            "Listing_Status"
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Error · Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -3360,
+        1456
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Build · Error Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3136,
+        1456
+      ],
+      "parameters": {
+        "jsCode": "// Build · Error Log: normalizza l'output di Error Trigger per LOG_PIPELINE e Telegram.\nconst e = $input.first().json;\nconst ex = e.execution || {};\nconst err = ex.error || {};\nreturn [{ json: {\n  workflow: (e.workflow && e.workflow.name) || 'Pricing Engine v2',\n  node: ex.lastNodeExecuted || 'sconosciuto',\n  message: String(err.message || 'errore sconosciuto').slice(0, 500),\n  executionId: ex.id || '',\n  executionUrl: ex.url || '',\n  timestamp: new Date().toISOString(),\n} }];"
+      }
+    },
+    {
+      "name": "Log · LOG_PIPELINE Error",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -2912,
+        1456
+      ],
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appID_1",
+          "mode": "id",
+          "cachedResultName": "DirtyTag 3.0 (AI)"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblID_5",
+          "mode": "id",
+          "cachedResultName": "LOG_PIPELINE"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "SKU": "PRICING_ENGINE",
+            "Status": "ERROR",
+            "Pipeline": "ERROR",
+            "Message": "={{ $json.workflow + ' · ' + $json.node + ' · ' + $json.message }}",
+            "Error_Detail": "={{ 'Esecuzione ' + $json.executionId + '\\n' + $json.executionUrl + '\\n' + $json.message }}",
+            "Timestamp": "={{ $json.timestamp }}"
+          },
+          "matchingColumns": []
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "name": "Telegram · Errore Pricing",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -2688,
+        1456
+      ],
+      "parameters": {
+        "chatId": "__TELEGRAM_CHAT_ID_REDATTO__",
+        "text": "={{ (() => { const e = $('Build · Error Log').item.json; const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); const inLoop = /Create|Update|Loop/.test(e.node); return '🚨 <b>Pricing Engine v2 — errore</b>\\n\\nNodo: ' + esc(e.node) + '\\nMessaggio: ' + esc(e.message) + '\\n\\n' + (inLoop ? 'Alcune proposte potrebbero essere già state create in PRICING_QUEUE: controllare prima del prossimo giro.' : 'Errore prima della scrittura delle proposte: nessuna proposta creata da questo giro.') + '\\nErrore registrato in LOG_PIPELINE.\\n\\n<a href=\"' + e.executionUrl + '\">Apri l\\'esecuzione</a>'; })() }}",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "name": "Nota · Panoramica",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -3456,
+        656
+      ],
+      "parameters": {
+        "content": "## Pricing Engine v2 · classificatore notturno\n\n**Cron 06:00** → legge i capi attivi → `POST /api/classify` → scrive le proposte in `PRICING_QUEUE` → avvisa su Telegram.\n\n| | |\n|---|---|\n| **Percorso regolare** | 4 letture/calcoli, poi il loop scrive 1 proposta per capo |\n| **Se /api/classify non risponde** | timeout 30 s, 3 tentativi, poi percorso di errore (in basso) |\n| **Ultima modifica** | 2026-10-01 · timeout, retry, percorso di errore |",
+        "height": 300,
+        "width": 640,
+        "color": 4
+      }
+    },
+    {
+      "name": "Nota · Timeout e retry",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2784,
+        656
+      ],
+      "parameters": {
+        "content": "## ⏱ Timeout e retry\n\nNodo **POST · /api/classify**\n\n- Timeout: **30 s**\n- Tentativi: **3**\n- Attesa tra i tentativi: **2 s** (fissa)\n- Dopo il 3° fallimento → ramo **Errore**\n\n### ✅ Provato il 2026-10-01 (copia di test)\n- **Successo:** risposta in ~0,2 s, Telegram «SUCCESSO»\n- **Fallimento:** 3 tentativi in ~4 s, poi riga `LOG_PIPELINE` + Telegram «errore»\n- Fallimento simulato = connessione rifiutata, **non** un vero timeout di 30 s",
+        "height": 300,
+        "width": 420,
+        "color": 3
+      }
+    },
+    {
+      "name": "Nota · Percorso di errore",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -3440,
+        1280
+      ],
+      "parameters": {
+        "content": "## 🚨 Percorso di errore\n\n**Error Trigger** → **Build · Error Log** → riga su **LOG_PIPELINE** (`Pipeline = ERROR`) → **Telegram**\n\n- Parte solo sulle esecuzioni di **produzione** (il cron), non sulle manuali.\n- Il messaggio dice se l'errore è **prima** o **dentro** la scrittura delle proposte.\n- **Non** annulla le proposte già create: se l'errore è nel loop, controllare `PRICING_QUEUE` (rischio proposta doppia, KI-031).",
+        "height": 360,
+        "width": 1040,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "Cron · Daily 06:00": {
+      "main": [
+        [
+          {
+            "node": "Read · INVENTARIO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build · Classify Payload": {
+      "main": [
+        [
+          {
+            "node": "POST · /api/classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST · /api/classify": {
+      "main": [
+        [
+          {
+            "node": "Map · Decisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map · Decisions": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Telegram · Notifica HITL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create · PRICING_QUEUE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create · PRICING_QUEUE": {
+      "main": [
+        [
+          {
+            "node": "Update · INVENTARIO State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update · INVENTARIO State": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read · INVENTARIO": {
+      "main": [
+        [
+          {
+            "node": "Read · VINTED_WARDROBE (ACTIVE)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read · VINTED_WARDROBE (ACTIVE)": {
+      "main": [
+        [
+          {
+            "node": "Build · Classify Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error · Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build · Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build · Error Log": {
+      "main": [
+        [
+          {
+            "node": "Log · LOG_PIPELINE Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log · LOG_PIPELINE Error": {
+      "main": [
+        [
+          {
+            "node": "Telegram · Errore Pricing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

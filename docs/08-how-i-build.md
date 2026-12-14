@@ -6,18 +6,7 @@ I am a management engineer, not a software developer. I design the system, its d
 
 ## The loop
 
-```mermaid
-flowchart LR
-    A[Friction observed<br/>in real operations] --> B[Brief<br/>goal, files allowed, out of scope, how to verify]
-    B --> C[Claude Code writes<br/>on an isolated branch]
-    C --> D[I review the diff]
-    D --> E[Verify on real data<br/>test copy first, then live]
-    E --> F[Record: decision, changelog,<br/>live contract updated]
-    F --> A
-    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
-    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
-    class E focal
-```
+<img src="../assets/fig-8-build.svg" alt="A loop of six steps: friction observed, brief, Claude Code writes on an isolated branch, I review the diff, verify on real data, record, and back to friction." width="100%">
 
 ## Practices
 

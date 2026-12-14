@@ -12,33 +12,7 @@ I run it alone. That is the constraint that shaped every design choice: a bottle
 
 Every item went through the same manual chain, from the box to the customer.
 
-```mermaid
-flowchart TD
-    subgraph Intake["Physical intake"]
-        A[Unpack the lot] --> B[Quality check and defect triage]
-        B --> C[Catalogue: form, SKU written by hand]
-        C --> D[Group by category for the shoot]
-        D --> E[Photograph front, back, labels, details]
-    end
-    subgraph Listing["Listing"]
-        E --> F[Write title and description]
-        F --> G[Decide a price]
-        G --> H[Choose what to publish]
-        H --> I[Export, import, fix fields by hand, publish]
-    end
-    subgraph After["After the sale"]
-        I --> J[Answer buyers: measurements, discounts]
-        J --> K[Record the sale and the fees]
-        K --> L[Pack, label, ship]
-        L --> M[Handle returns]
-    end
-    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
-    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
-    class F,G focal
-    style Intake fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Listing fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style After fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-```
+<img src="../assets/fig-1-manual-chain.svg" alt="Thirteen manual steps in three phases (physical intake, listing, after the sale), each tagged with the pain it caused: time, errors or mental load." width="100%">
 
 ## Where the time went
 

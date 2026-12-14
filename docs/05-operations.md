@@ -4,8 +4,6 @@
 
 At any moment several workflows are running independently. They never call each other directly for state: they coordinate through Airtable, each one picking only the records in the state it owns. This is what lets them run in parallel without stepping on each other.
 
-<img src="../assets/heartbeat.svg" alt="A day in the system: frequent workflows as pulses, daily ones lighting up when the cursor passes" width="100%">
-
 ## What runs, and when
 
 | Operation | Starts on | What it does |
@@ -25,65 +23,11 @@ At any moment several workflows are running independently. They never call each 
 
 ## A day in the system
 
-```mermaid
-gantt
-    title Scheduled work on a typical day (times indicative)
-    dateFormat HH:mm
-    axisFormat %H:%M
-    section Every few minutes
-    Photo editing worker, every minute     :active, 00:00, 24h
-    Alert monitor, every 2 minutes         :active, 00:00, 24h
-    Semantic labeller, every 5 minutes     :active, 00:00, 24h
-    Worn photo sweep, every 15 minutes     :active, 00:00, 24h
-    section Once a day
-    Pricing engine                         :crit, 06:00, 20m
-    Drive credential check                 :07:30, 5m
-    section On demand
-    Photo orders, exports, sales from the app :09:00, 10h
-```
+<img src="../assets/heartbeat.svg" alt="A day in the system: frequent workflows as pulses, daily ones lighting up when the cursor passes" width="100%">
 
 ## One item, from the box to the sale
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Op as Operator
-    participant CT as Control Tower
-    participant AT as Airtable
-    participant N as n8n
-    participant AI as AI gateway
-    participant SE as Browser extension
-    participant MK as Marketplace
-
-    Op->>CT: catalogue the item
-    CT->>AT: new item, RAW_WAITING
-    Op->>AT: photos in a Drive folder per SKU, checked and linked
-    Note over AT: RAW_PROCESSED
-    Op->>CT: order listing photos
-    CT->>N: photo order webhook
-    N->>AI: image model, quality gate
-    N->>AT: generated photos on R2, AI_GENERATED
-    Op->>CT: approve photos
-    CT->>AT: LISTING_READY
-    N->>AI: every 5 minutes: vision on unlabelled items
-    AI-->>N: JSON from a fixed vocabulary
-    N->>AT: semantic profile + composed text, only empty fields
-    Op->>CT: select items, export
-    CT->>N: export webhook (SKUs)
-    N->>AT: job record with the outcome
-    N-->>CT: listing file, photos on R2
-    Op->>MK: publish
-    CT->>AT: LISTING_DONE
-    loop every day
-        SE->>AT: views and likes per listing
-        N->>AT: 06:00 price proposals in the queue
-        Op->>CT: approve or reject
-        SE->>MK: apply approved prices
-    end
-    Op->>CT: record the sale
-    CT->>AT: sale row
-    AT->>AT: automation: SOLD, to pack
-```
+<img src="../assets/fig-5-sequence.svg" alt="Thirteen exchanges between the operator, the Control Tower, Airtable, n8n, the AI gateway and the marketplace, from cataloguing to the recorded sale, with the daily price loop." width="100%">
 
 ## Why coordination goes through the data
 

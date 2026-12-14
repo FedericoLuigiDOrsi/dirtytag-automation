@@ -6,31 +6,7 @@ Every item has one `Product_Status`. Workflows, automations and the Control Towe
 
 ## Main path and returns
 
-```mermaid
-stateDiagram-v2
-    [*] --> RAW_WAITING: catalogued
-    RAW_WAITING --> RAW_PROCESSED: photos linked and checked
-    RAW_PROCESSED --> AI_GENERATED: listing photos ready
-    AI_GENERATED --> LISTING_READY: a person approves the photos
-    RAW_PROCESSED --> LISTING_READY: draft confirmed by a person
-    LISTING_READY --> LISTING_DONE: export confirmed, item online
-    LISTING_DONE --> SOLD: sale recorded
-    SOLD --> ARCHIVED: closed
-
-    LISTING_READY --> AI_GENERATED: photo approval undone
-    LISTING_READY --> RAW_PROCESSED: photos regenerated or rechecked
-    LISTING_DONE --> LISTING_READY: withdrawn, to republish
-    SOLD --> LISTING_DONE: sale cancelled before shipping
-    SOLD --> RAW_WAITING: return received
-    ARCHIVED --> RAW_WAITING: reopened
-
-    RAW_PROCESSED --> ERROR: a step failed
-    AI_GENERATED --> ERROR
-    ERROR --> RAW_PROCESSED: fixed, back in the flow
-    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
-    class LISTING_READY focal
-    class SOLD focal
-```
+<img src="../assets/fig-4-lifecycle.svg" alt="Seven states from RAW_WAITING to ARCHIVED, six designed ways back (approval undone, photos regenerated, withdrawn, sale cancelled, return received, reopened), a shortcut for confirmed drafts and an error state that returns to RAW_PROCESSED." width="100%">
 
 `ERROR` in the diagram groups several real states (AI error, general error, listing error, to check). Each has its own way back.
 

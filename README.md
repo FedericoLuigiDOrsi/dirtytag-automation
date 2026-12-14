@@ -20,49 +20,7 @@ Manual desk work per item went from 15-25 minutes to about 90 seconds, at about 
 
 ## 🗺️ The system at a glance
 
-```mermaid
-flowchart LR
-    subgraph In["Intake"]
-        P[Photos<br/>Drive, iPhone app]
-        F[Catalogue form]
-    end
-    subgraph Core["Core"]
-        A[(Airtable<br/>single source of truth)]
-        N[n8n<br/>parallel workflows]
-    end
-    subgraph Intel["Interpretation"]
-        V[AI vision<br/>closed vocabulary]
-        G[AI images<br/>quality gate]
-        C[Text composer<br/>deterministic code]
-        PR[Pricing classifier<br/>deterministic code]
-    end
-    subgraph Human["Decisions"]
-        CT[Control Tower<br/>approve photos, texts, prices]
-    end
-    subgraph Out["Market"]
-        X[Exports<br/>Vinted, Catawiki]
-        S[Browser extension<br/>views, likes, price changes]
-    end
-    P --> A
-    F --> A
-    A <--> N
-    N --> V --> N
-    N --> G --> N
-    N --> C --> N
-    N --> PR --> N
-    A <--> CT
-    CT --> N --> X
-    S <--> A
-    N -. errors .-> T[Telegram alerts]
-    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
-    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
-    class A,CT focal
-    style In fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Core fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Intel fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Human fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Out fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-```
+<img src="assets/fig-0-overview.svg" alt="Overview: intake feeds Airtable; n8n workflows call AI vision, AI images and deterministic code; a person approves in the Control Tower; exports go to Vinted and Catawiki; a browser extension reads views and likes." width="100%">
 
 ## 📚 Contents
 

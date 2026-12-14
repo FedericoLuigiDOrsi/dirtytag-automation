@@ -11,72 +11,11 @@
 
 ## Component map
 
-```mermaid
-flowchart TB
-    subgraph People["People"]
-        OP[Operator]
-    end
+<img src="../assets/fig-2-layers.svg" alt="Components by layer: people, capture (iPhone app, browser extension), web on Vercel (Control Tower, edge functions), core (Airtable, n8n), media services, storage (Drive, R2), external (AI gateway, Telegram, marketplaces)." width="100%">
 
-    subgraph Capture["Capture"]
-        PM[iPhone app<br/>photos with roles, SKU from server]
-        SE[Browser extension<br/>reads views and likes of own listings]
-    end
+And who talks to whom, with n8n at the centre. The Control Tower also reads and writes Airtable through the edge functions; the browser extension sends views, likes and approved price changes the same way.
 
-    subgraph Core["Core"]
-        AT[(Airtable<br/>items, sales, queues, logs)]
-        N8N[n8n on a VPS<br/>scheduled and webhook workflows]
-    end
-
-    subgraph Web["Vercel"]
-        CT[Control Tower<br/>internal web app]
-        ED[Edge functions<br/>pricing classifier, access rules, publish queue]
-    end
-
-    subgraph Media["Media services"]
-        PE[Photo editing service<br/>mask, tone, framing]
-        PF[Photo frame service<br/>makes each photo unique]
-        CV[Measurement prototype<br/>marker-based, still on the bench]
-    end
-
-    subgraph Storage["Storage"]
-        GD[Google Drive<br/>raw photos]
-        R2[Cloudflare R2<br/>edited and generated images]
-    end
-
-    subgraph External["External"]
-        AI[AI gateway<br/>vision and image models]
-        TG[Telegram bot<br/>alerts]
-        MK[Marketplaces<br/>Vinted, Catawiki]
-    end
-
-    OP --> CT
-    OP --> PM
-    PM --> N8N
-    SE --> ED
-    CT <--> ED
-    ED <--> AT
-    CT --> N8N
-    N8N <--> AT
-    N8N --> AI
-    N8N --> PE
-    N8N --> PF
-    N8N <--> GD
-    N8N --> R2
-    PE --> R2
-    N8N --> TG
-    N8N -->|CSV and listing files| MK
-    SE -->|approved price changes| MK
-    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
-    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
-    class AT,CT focal
-    style People fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Capture fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Core fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Web fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Media fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style Storage fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-    style External fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
-```
+<img src="../assets/fig-2-n8n.svg" alt="n8n at the centre: orders from the iPhone app and the Control Tower, state in Airtable, calls to the AI gateway and photo services, raw photos on Drive, edited images on R2, files to the marketplaces." width="100%">
 
 ## Layers
 

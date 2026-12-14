@@ -6,66 +6,7 @@ The base is in Italian, the language the business runs in, so table names are It
 
 ## Main tables
 
-```mermaid
-erDiagram
-    INVENTARIO ||--o{ CONTABILITA : "sold or returned in"
-    INVENTARIO ||--o{ PRICING_QUEUE : "gets price proposals"
-    INVENTARIO ||--o{ VINTED_WARDROBE : "is listed as"
-    INVENTARIO ||--o{ EXPORT_JOBS : "is exported by"
-    INVENTARIO }o--|| SUBCATEGORY_MASTER : "belongs to"
-    INVENTARIO }o--o| SIZE_GUIDE : "size normalised by"
-    INVENTARIO }o--o| BRAND_TIER : "brand ranked by"
-    CATALOGO }o--|| SUBCATEGORY_MASTER : "belongs to"
-    VINTED_BATCHES ||--o{ VINTED_IMAGE_JOBS : "contains"
-    VINTED_IMAGE_JOBS }o--|| INVENTARIO : "photos for"
-    LOG_PIPELINE }o--o| INVENTARIO : "errors about"
-
-    INVENTARIO {
-        string SKU PK
-        string Product_Status
-        string Brand
-        string Category
-        string Condition
-        number Start_price
-        number Floor_price
-        string Semantic_Profile
-        string Pricing_State
-        string Logistics_Status
-    }
-    CATALOGO {
-        string SKU PK
-        string Draft_Status
-        string Photo_URLs
-        string Export_Status
-    }
-    CONTABILITA {
-        string Sold_SKU
-        string Reason
-        boolean Reversal
-        string Kanban
-    }
-    PRICING_QUEUE {
-        string SKU
-        string Proposed_Action
-        number Current_Price
-        number Proposed_Price
-        string Demand_State
-    }
-    VINTED_WARDROBE {
-        string SKU
-        string Listing_Status
-    }
-    EXPORT_JOBS {
-        string Job_id
-        string Status
-        string Manifest
-    }
-    LOG_PIPELINE {
-        string Pipeline
-        string Error_Detail
-        string Status
-    }
-```
+<img src="../assets/fig-3-data-model.svg" alt="INVENTARIO, one row per item, linked to sales and returns, price proposals, listings, export jobs and error logs, and to the subcategory, size and brand reference tables. CATALOGO holds new items separately." width="100%">
 
 | Table | What one row is | Written by |
 |---|---|---|

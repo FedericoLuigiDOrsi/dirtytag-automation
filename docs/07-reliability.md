@@ -6,17 +6,7 @@ A system run by one person must tell that person when something is wrong, with e
 
 ## The error path
 
-```mermaid
-flowchart LR
-    S[Any step that can fail] -->|error output| B[Build error log<br/>workflow, node, SKU, detail]
-    B --> L[(LOG_PIPELINE row)]
-    B --> R[Mark the item as failed<br/>reset its trigger]
-    B --> T[Telegram alert]
-    R --> N[Continue with the next item]
-    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
-    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
-    class R focal
-```
+<img src="../assets/fig-7-failure.svg" alt="A failed step writes an error log, a LOG_PIPELINE row and a Telegram alert, marks the item as failed with its trigger reset, and the run continues with the next item." width="100%">
 
 ## Rules
 

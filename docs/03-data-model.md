@@ -1,6 +1,6 @@
-# 3. Data model
+<img src="../assets/chapter-03.svg" alt="Chapter 3: Data model" width="100%">
 
-[Index](../README.md) · Previous: [2. Architecture](02-architecture.md) · Next: [4. Item lifecycle](04-item-lifecycle.md)
+<sub>🏠 [Index](../README.md) · ← [2. Architecture](02-architecture.md) · → [4. Item lifecycle](04-item-lifecycle.md)</sub>
 
 The base is in Italian, the language the business runs in, so table names are Italian. The SKU (`DT-XX-NNNN`, where `XX` is the category) is the universal key: Drive folders, photo files, listing files and sales rows are all matched on it.
 

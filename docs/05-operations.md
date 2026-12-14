@@ -1,8 +1,10 @@
-# 5. Operations running in parallel
+<img src="../assets/chapter-05.svg" alt="Chapter 5: Operations running in parallel" width="100%">
 
-[Index](../README.md) · Previous: [4. Item lifecycle](04-item-lifecycle.md) · Next: [6. Where AI is used](06-ai.md)
+<sub>🏠 [Index](../README.md) · ← [4. Item lifecycle](04-item-lifecycle.md) · → [6. Where AI is used](06-ai.md)</sub>
 
 At any moment several workflows are running independently. They never call each other directly for state: they coordinate through Airtable, each one picking only the records in the state it owns. This is what lets them run in parallel without stepping on each other.
+
+<img src="../assets/heartbeat.svg" alt="A day in the system: frequent workflows as pulses, daily ones lighting up when the cursor passes" width="100%">
 
 ## What runs, and when
 

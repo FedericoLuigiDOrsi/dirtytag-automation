@@ -1,6 +1,6 @@
-# Appendix A. Semantic labeller
+<img src="../../assets/chapter-A.svg" alt="Appendix A: Semantic labeller" width="100%">
 
-[Back to the index](../../README.md) · Context: [5. Operations](../../docs/05-operations.md), [6. Where AI is used](../../docs/06-ai.md)
+<sub>🏠 [Index](../../README.md) · Context: [5. Operations](../../docs/05-operations.md), [6. Where AI is used](../../docs/06-ai.md)</sub>
 
 Production export of 17 November 2026 ([`workflow.json`](workflow.json)), 45 nodes. Identifiers and credentials are replaced with placeholders; the brand-by-brand cluster guide in the prompt and some business rules are shortened in this public copy.
 

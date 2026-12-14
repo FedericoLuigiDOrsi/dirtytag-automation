@@ -1,6 +1,6 @@
-# 8. How I build it
+<img src="../assets/chapter-08.svg" alt="Chapter 8: How I build it" width="100%">
 
-[Index](../README.md) · Previous: [7. Reliability](07-reliability.md) · Next: [9. Results and limits](09-results-and-limits.md)
+<sub>🏠 [Index](../README.md) · ← [7. Reliability](07-reliability.md) · → [9. Results and limits](09-results-and-limits.md)</sub>
 
 I am a management engineer, not a software developer. I design the system, its data model and its rules; the code is written with **Claude Code**, under my direction.
 
@@ -14,6 +14,9 @@ flowchart LR
     D --> E[Verify on real data<br/>test copy first, then live]
     E --> F[Record: decision, changelog,<br/>live contract updated]
     F --> A
+    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
+    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
+    class E focal
 ```
 
 ## Practices

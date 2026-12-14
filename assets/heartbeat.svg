@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="448" viewBox="0 0 1200 448" role="img" aria-labelledby="a-day-in-the-system-t a-day-in-the-system-d">
+<title id="a-day-in-the-system-t">A day in the system</title>
+<desc id="a-day-in-the-system-d">Workflows on a 24-hour axis: frequent ones as continuous pulses, daily ones lighting up when the cursor passes.</desc>
+<style>@keyframes sweep{from{transform:translateX(0)}to{transform:translateX(780px)}}.now{animation:sweep 24.0s linear infinite}@keyframes march{to{stroke-dashoffset:-40}}.m{animation:march 1.6s linear infinite}@keyframes f0{0%,25.00%,28.00%,100%{fill:#E8D9C0;r:5px}25.01%{fill:#CC0000;r:10px}}.e0{animation:f0 24.0s linear infinite}@keyframes f1{0%,31.25%,34.25%,100%{fill:#E8D9C0;r:5px}31.26%{fill:#CC0000;r:10px}}.e1{animation:f1 24.0s linear infinite}@keyframes f2{0%,38.33%,41.33%,100%{fill:#E8D9C0;r:5px}38.34%{fill:#CC0000;r:10px}}.e2{animation:f2 24.0s linear infinite}@keyframes f3{0%,42.08%,45.08%,100%{fill:#E8D9C0;r:5px}42.09%{fill:#CC0000;r:10px}}.e3{animation:f3 24.0s linear infinite}@keyframes f4{0%,47.50%,50.50%,100%{fill:#E8D9C0;r:5px}47.51%{fill:#CC0000;r:10px}}.e4{animation:f4 24.0s linear infinite}@keyframes f5{0%,50.00%,53.00%,100%{fill:#E8D9C0;r:5px}50.01%{fill:#CC0000;r:10px}}.e5{animation:f5 24.0s linear infinite}@keyframes f6{0%,60.83%,63.83%,100%{fill:#E8D9C0;r:5px}60.84%{fill:#CC0000;r:10px}}.e6{animation:f6 24.0s linear infinite}@keyframes f7{0%,63.75%,66.75%,100%{fill:#E8D9C0;r:5px}63.76%{fill:#CC0000;r:10px}}.e7{animation:f7 24.0s linear infinite}@keyframes f8{0%,70.00%,73.00%,100%{fill:#E8D9C0;r:5px}70.01%{fill:#CC0000;r:10px}}.e8{animation:f8 24.0s linear infinite}@keyframes f9{0%,72.92%,75.92%,100%{fill:#E8D9C0;r:5px}72.93%{fill:#CC0000;r:10px}}.e9{animation:f9 24.0s linear infinite}@keyframes f10{0%,78.75%,81.75%,100%{fill:#E8D9C0;r:5px}78.76%{fill:#CC0000;r:10px}}.e10{animation:f10 24.0s linear infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect width="1200" height="448" rx="14" fill="#0D0D0D"/>
+<text x="36" y="42" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#E8D9C0" letter-spacing="3">A DAY IN THE SYSTEM · 24 HOURS IN 24 SECONDS</text>
+<line x1="380.0" y1="62" x2="380.0" y2="392" stroke="#2A2724"/><text x="380.0" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">00:00</text>
+<line x1="477.5" y1="62" x2="477.5" y2="392" stroke="#2A2724"/><text x="477.5" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">03:00</text>
+<line x1="575.0" y1="62" x2="575.0" y2="392" stroke="#2A2724"/><text x="575.0" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">06:00</text>
+<line x1="672.5" y1="62" x2="672.5" y2="392" stroke="#2A2724"/><text x="672.5" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">09:00</text>
+<line x1="770.0" y1="62" x2="770.0" y2="392" stroke="#2A2724"/><text x="770.0" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">12:00</text>
+<line x1="867.5" y1="62" x2="867.5" y2="392" stroke="#2A2724"/><text x="867.5" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">15:00</text>
+<line x1="965.0" y1="62" x2="965.0" y2="392" stroke="#2A2724"/><text x="965.0" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">18:00</text>
+<line x1="1062.5" y1="62" x2="1062.5" y2="392" stroke="#2A2724"/><text x="1062.5" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">21:00</text>
+<line x1="1160.0" y1="62" x2="1160.0" y2="392" stroke="#2A2724"/><text x="1160.0" y="414" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172" text-anchor="middle">24:00</text>
+<text x="36" y="91.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#FFFFFF">Photo editing worker</text><text x="36" y="109.0" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172">every minute</text>
+<line class="m" x1="380" y1="93.0" x2="1160" y2="93.0" stroke="#E8D9C0" stroke-width="10" stroke-dasharray="0.80 -0.26" opacity="0.85"/>
+<text x="36" y="137.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#FFFFFF">Alert monitor</text><text x="36" y="155.0" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172">every 2 minutes</text>
+<line class="m" x1="380" y1="139.0" x2="1160" y2="139.0" stroke="#E8D9C0" stroke-width="10" stroke-dasharray="0.80 0.28" opacity="0.85"/>
+<text x="36" y="183.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#FFFFFF">Semantic labeller</text><text x="36" y="201.0" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172">every 5 minutes</text>
+<line class="m" x1="380" y1="185.0" x2="1160" y2="185.0" stroke="#E8D9C0" stroke-width="10" stroke-dasharray="1.22 1.49" opacity="0.85"/>
+<text x="36" y="229.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#FFFFFF">Worn photo sweep</text><text x="36" y="247.0" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172">every 15 minutes</text>
+<line class="m" x1="380" y1="231.0" x2="1160" y2="231.0" stroke="#E8D9C0" stroke-width="10" stroke-dasharray="3.66 4.47" opacity="0.85"/>
+<text x="36" y="275.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#FFFFFF">Pricing engine</text><text x="36" y="293.0" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172">daily 06:00</text>
+<line x1="380" y1="277.0" x2="1160" y2="277.0" stroke="#2A2724" stroke-width="2"/>
+<circle class="e0" cx="575.0" cy="277.0" r="5" fill="#E8D9C0"/>
+<text x="36" y="321.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#FFFFFF">Drive credential check</text><text x="36" y="339.0" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172">daily 07:30</text>
+<line x1="380" y1="323.0" x2="1160" y2="323.0" stroke="#2A2724" stroke-width="2"/>
+<circle class="e1" cx="623.8" cy="323.0" r="5" fill="#E8D9C0"/>
+<text x="36" y="367.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#FFFFFF">Exports, photo orders, sales</text><text x="36" y="385.0" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8A8172">webhooks, on demand</text>
+<line x1="380" y1="369.0" x2="1160" y2="369.0" stroke="#2A2724" stroke-width="2"/>
+<circle class="e2" cx="679.0" cy="369.0" r="5" fill="#E8D9C0"/>
+<circle class="e3" cx="708.2" cy="369.0" r="5" fill="#E8D9C0"/>
+<circle class="e4" cx="750.5" cy="369.0" r="5" fill="#E8D9C0"/>
+<circle class="e5" cx="770.0" cy="369.0" r="5" fill="#E8D9C0"/>
+<circle class="e6" cx="854.5" cy="369.0" r="5" fill="#E8D9C0"/>
+<circle class="e7" cx="877.2" cy="369.0" r="5" fill="#E8D9C0"/>
+<circle class="e8" cx="926.0" cy="369.0" r="5" fill="#E8D9C0"/>
+<circle class="e9" cx="948.8" cy="369.0" r="5" fill="#E8D9C0"/>
+<circle class="e10" cx="994.2" cy="369.0" r="5" fill="#E8D9C0"/>
+<g class="now"><line x1="380" y1="58" x2="380" y2="396" stroke="#CC0000" stroke-width="2"/><circle cx="380" cy="58" r="4" fill="#CC0000"/></g>
+</svg>

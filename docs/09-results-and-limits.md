@@ -1,8 +1,9 @@
-# 9. Results and limits
+<img src="../assets/chapter-09.svg" alt="Chapter 9: Results and limits" width="100%">
 
-[Index](../README.md) · Previous: [8. How I build it](08-how-i-build.md)
+<sub>🏠 [Index](../README.md) · ← [8. How I build it](08-how-i-build.md)</sub>
 
-Every number here has a source. Where the source is an estimate, it says so.
+> [!IMPORTANT]
+> Every number here has a source. Where the source is an estimate, it says so.
 
 ## Results
 

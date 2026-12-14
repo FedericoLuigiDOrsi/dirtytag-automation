@@ -1,6 +1,6 @@
-# 2. Architecture and infrastructure
+<img src="../assets/chapter-02.svg" alt="Chapter 2: Architecture and infrastructure" width="100%">
 
-[Index](../README.md) · Previous: [1. Context](01-context.md) · Next: [3. Data model](03-data-model.md)
+<sub>🏠 [Index](../README.md) · ← [1. Context](01-context.md) · → [3. Data model](03-data-model.md)</sub>
 
 ## Principles
 
@@ -66,6 +66,16 @@ flowchart TB
     N8N --> TG
     N8N -->|CSV and listing files| MK
     SE -->|approved price changes| MK
+    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
+    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
+    class AT,CT focal
+    style People fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
+    style Capture fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
+    style Core fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
+    style Web fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
+    style Media fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
+    style Storage fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
+    style External fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
 ```
 
 ## Layers

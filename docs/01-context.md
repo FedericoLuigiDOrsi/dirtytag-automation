@@ -1,6 +1,6 @@
-# 1. Context and problem
+<img src="../assets/chapter-01.svg" alt="Chapter 1: Context and problem" width="100%">
 
-[Index](../README.md) · Next: [2. Architecture](02-architecture.md)
+<sub>🏠 [Index](../README.md) · → [2. Architecture](02-architecture.md)</sub>
 
 ## The business
 
@@ -32,6 +32,12 @@ flowchart TD
         K --> L[Pack, label, ship]
         L --> M[Handle returns]
     end
+    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
+    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
+    class F,G focal
+    style Intake fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
+    style Listing fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
+    style After fill:#F4ECDD,stroke:#E8D9C0,color:#0D0D0D
 ```
 
 ## Where the time went

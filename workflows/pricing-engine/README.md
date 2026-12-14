@@ -1,6 +1,6 @@
-# Appendix B. Pricing engine
+<img src="../../assets/chapter-B.svg" alt="Appendix B: Pricing engine" width="100%">
 
-[Back to the index](../../README.md) · Context: [5. Operations](../../docs/05-operations.md), [6. Where AI is used](../../docs/06-ai.md)
+<sub>🏠 [Index](../../README.md) · Context: [5. Operations](../../docs/05-operations.md), [6. Where AI is used](../../docs/06-ai.md)</sub>
 
 Production export of October 2026 ([`workflow.json`](workflow.json)), 17 nodes. Identifiers and credentials are replaced with placeholders and some business fields are removed. Since December 2026 a later version adds gradual markdowns (small, regular price cuts, each still a proposal); it is not in this export.
 

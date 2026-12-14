@@ -1,6 +1,6 @@
-# 7. Reliability
+<img src="../assets/chapter-07.svg" alt="Chapter 7: Reliability" width="100%">
 
-[Index](../README.md) · Previous: [6. Where AI is used](06-ai.md) · Next: [8. How I build it](08-how-i-build.md)
+<sub>🏠 [Index](../README.md) · ← [6. Where AI is used](06-ai.md) · → [8. How I build it](08-how-i-build.md)</sub>
 
 A system run by one person must tell that person when something is wrong, with enough context to act, and must never leave data half written.
 
@@ -13,6 +13,9 @@ flowchart LR
     B --> R[Mark the item as failed<br/>reset its trigger]
     B --> T[Telegram alert]
     R --> N[Continue with the next item]
+    classDef default fill:#FBF7F0,stroke:#0D0D0D,color:#0D0D0D
+    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
+    class R focal
 ```
 
 ## Rules
@@ -35,7 +38,8 @@ The repository and the live n8n instance can drift: a workflow edited in the edi
 
 ## Known limits
 
-Writing these down is part of reliability:
+> [!WARNING]
+> Writing these down is part of reliability.
 
 - The photo editing service runs on a local machine reached over a private network, as a temporary choice: on the server the background-removal library leaked memory.
 - The measurement-from-photo service is still a prototype.

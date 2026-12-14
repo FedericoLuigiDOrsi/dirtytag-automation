@@ -1,6 +1,6 @@
-# 4. Item lifecycle
+<img src="../assets/chapter-04.svg" alt="Chapter 4: Item lifecycle" width="100%">
 
-[Index](../README.md) · Previous: [3. Data model](03-data-model.md) · Next: [5. Operations](05-operations.md)
+<sub>🏠 [Index](../README.md) · ← [3. Data model](03-data-model.md) · → [5. Operations](05-operations.md)</sub>
 
 Every item has one `Product_Status`. Workflows, automations and the Control Tower all decide what to do by reading it, so the life of an item is a state machine.
 
@@ -27,6 +27,9 @@ stateDiagram-v2
     RAW_PROCESSED --> ERROR: a step failed
     AI_GENERATED --> ERROR
     ERROR --> RAW_PROCESSED: fixed, back in the flow
+    classDef focal fill:#CC0000,stroke:#CC0000,color:#FFFFFF
+    class LISTING_READY focal
+    class SOLD focal
 ```
 
 `ERROR` in the diagram groups several real states (AI error, general error, listing error, to check). Each has its own way back.

@@ -294,8 +294,8 @@ def fig_lifecycle():
     p.append(node(ex, ey, ew, eh, "ERROR", ["AI, general, listing", "errors, to check", "fixed: back in", "the flow"], "ghost"))
     for i, s in enumerate(STATES):
         a, b = i * hold, i * hold + hold * 0.95
-        style += (f"@keyframes lit{i}{{0%,100%{{fill:{CARD};stroke:{EDGE}}}{a+0.01:.2f}%,{b:.2f}%{{fill:{RED};stroke:{RED}}}"
-                  f"{b+0.1:.2f}%{{fill:{CARD};stroke:{EDGE}}}}}.c{i}{{animation:lit{i} {cycle}s linear infinite}}")
+        style += (f"@keyframes lit{i}{{0%,{a:.2f}%,{b+0.1:.2f}%,100%{{fill:{CARD};stroke:{EDGE}}}{a+0.01:.2f}%,{b:.2f}%{{fill:{RED};stroke:{RED}}}}}"
+                  f".c{i}{{animation:lit{i} {cycle}s linear infinite}}")
         p.append(f'<rect class="c{i}" x="{x0}" y="{cy[i]-ch/2}" width="{cw}" height="{ch}" rx="6" fill="{CARD}" stroke="{EDGE}" stroke-width="1.5"/>'
                  + text(cx, cy[i] + 5, s, 15, PAPER, "middle", True))
     h = int(cy[-1] + ch / 2 + 40)

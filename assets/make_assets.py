@@ -50,8 +50,8 @@ def hero():
     chips = []
     for i, s in enumerate(STATES):
         cx, a, b = x0 + i * step, i * hold, i * hold + hold * 0.95
-        style += (f"@keyframes lit{i}{{0%,100%{{fill:{INK};stroke:{MUTED}}}"
-                  f"{a+0.01:.2f}%,{b:.2f}%{{fill:{RED};stroke:{RED}}}{b+0.1:.2f}%{{fill:{INK};stroke:{MUTED}}}}}"
+        style += (f"@keyframes lit{i}{{0%,{a:.2f}%,{b+0.1:.2f}%,100%{{fill:{INK};stroke:{MUTED}}}"
+                  f"{a+0.01:.2f}%,{b:.2f}%{{fill:{RED};stroke:{RED}}}}}"  # off until its turn, then on
                   f".c{i}{{animation:lit{i} {cycle}s linear infinite}}")
         wch = 8.2 * len(s) + 24
         chips.append(f'<rect class="c{i}" x="{cx-wch/2:.1f}" y="{ty-17}" width="{wch:.1f}" height="34" rx="4" fill="{INK}" stroke="{MUTED}"/>'

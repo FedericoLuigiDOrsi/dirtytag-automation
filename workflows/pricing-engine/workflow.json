@@ -195,7 +195,7 @@
       ],
       "parameters": {
         "chatId": "__TELEGRAM_CHAT_ID_REDATTO__",
-        "text": "=🏷️ *Pricing Engine v2* — proposte pronte\n\n*{{ $('Map · Decisions').all().length }}* prezzi da revisionare oggi.\n\n👉 Control Tower:\nhttps://host-2.example\n\n👉 Coda Pricing (HITL) diretta:\nhttps://host-2.example/#/pricing",
+        "text": "=🏷️ *Pricing Engine v2* — proposte pronte\n\n*{{ $('Map · Decisions').all().length }}* prezzi da revisionare oggi.\n\n👉 App di revisione:\nhttps://host-2.example\n\n👉 Coda Pricing (HITL) diretta:\nhttps://host-2.example/#/pricing",
         "additionalFields": {
           "parse_mode": "Markdown"
         }

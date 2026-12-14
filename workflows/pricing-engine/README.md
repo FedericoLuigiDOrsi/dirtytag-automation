@@ -1,4 +1,7 @@
-<img src="../../assets/chapter-B.svg" alt="Appendix B: Pricing engine" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="../../assets/chapter-B-light.svg">
+  <img src="../../assets/chapter-B-dark.svg" alt="Appendix B: Pricing engine" width="100%">
+</picture>
 
 <sub>🏠 [Index](../../README.md) · Context: [5. Operations](../../docs/05-operations.md), [6. Where AI is used](../../docs/06-ai.md)</sub>
 

@@ -1,4 +1,7 @@
-<img src="../assets/chapter-07.svg" alt="Chapter 7: Reliability" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="../assets/chapter-07-light.svg">
+  <img src="../assets/chapter-07-dark.svg" alt="Chapter 7: Reliability" width="100%">
+</picture>
 
 <sub>🏠 [Index](../README.md) · ← [6. Where AI is used](06-ai.md) · → [8. How I build it](08-how-i-build.md)</sub>
 

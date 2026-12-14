@@ -122,12 +122,12 @@ def fig_overview():
           node(816, 112, 328, 64, "AI vision", "closed vocabulary"),
           node(816, 192, 328, 64, "AI images", "quality gate"),
           node(816, 272, 328, 64, "Deterministic code", "text composer · pricing"),
-          node(310, 380, 210, 80, "Control Tower", ["approve photos,", "texts, prices"], "focal"),
+          node(310, 380, 210, 80, "Review app", ["approve photos,", "texts, prices"], "focal"),
           node(816, 400, 328, 64, "Marketplaces", "Vinted, Catawiki"),
           node(816, 494, 328, 64, "Browser extension", "reads views and likes")]
     p.append(legend(616, [("focal", "a person decides"), ("store", "data"), ("node", "automated")]))
     return figure(640, "OVERVIEW · THE SYSTEM AT A GLANCE", p, "The system at a glance",
-                  "Intake feeds Airtable; n8n workflows call AI and deterministic code; a person approves in the Control Tower; listings go to the marketplaces.")
+                  "Intake feeds Airtable; n8n workflows call AI and deterministic code; a person approves in the review app; listings go to the marketplaces.")
 
 
 # ---------------------------------------------------------------- 1 · manual chain
@@ -166,7 +166,7 @@ def fig_manual_chain():
 def fig_layers():
     rows = [("PEOPLE", [("Operator", "", "focal")]),
             ("CAPTURE", [("iPhone app", "photos with roles"), ("Browser extension", "views, likes, prices")]),
-            ("WEB · VERCEL", [("Control Tower", "internal web app"), ("Edge functions", "pricing, access, queue")]),
+            ("WEB · VERCEL", [("Review app", "internal web app"), ("Edge functions", "pricing, access, queue")]),
             ("CORE", [("Airtable", "items, sales, queues, logs", "store"), ("n8n on a VPS", "scheduled + webhooks")]),
             ("MEDIA SERVICES", [("Photo editing", "mask, tone, framing"), ("Photo frame", "each photo unique"),
                                 ("Measurement", "prototype", "ghost")]),
@@ -203,7 +203,7 @@ def fig_n8n_hub():
           label(1046, 375, "versions", "start", size=11)]
     p += [node(500, 250, 200, 80, "n8n", ["workflows on", "a VPS"]),
           node(60, 110, 200, 60, "iPhone app", "photo orders"),
-          node(60, 250, 200, 80, "Control Tower", ["a person", "approves"], "focal"),
+          node(60, 250, 200, 80, "Review app", ["a person", "approves"], "focal"),
           node(60, 410, 200, 60, "Airtable", "every state", "store"),
           node(900, 90, 260, 60, "AI gateway", "vision, image models"),
           node(900, 190, 260, 60, "Google Drive", "raw photos", "store"),
@@ -212,7 +212,7 @@ def fig_n8n_hub():
           node(500, 520, 280, 60, "Marketplaces", "Vinted, Catawiki")]
     p.append(legend(626, [("focal", "a person decides"), ("store", "data"), ("node", "automated")]))
     return figure(650, "FIGURE 2.2 · WHAT N8N TALKS TO", p, "What n8n talks to",
-                  "n8n at the centre: orders from the app and the Control Tower, state in Airtable, calls to AI and photo services, files to the marketplaces.")
+                  "n8n at the centre: orders from the app and the review app, state in Airtable, calls to AI and photo services, files to the marketplaces.")
 
 
 # ---------------------------------------------------------------- 3 · data model
@@ -305,7 +305,7 @@ def fig_lifecycle():
 
 # ---------------------------------------------------------------- 5 · one item, box to sale
 def fig_sequence():
-    lanes = ["Operator", "Control Tower", "Airtable", "n8n", "AI gateway", "Marketplace"]
+    lanes = ["Operator", "Review app", "Airtable", "n8n", "AI gateway", "Marketplace"]
     lx = [110 + i * 196 for i in range(len(lanes))]
     msgs = [(1, 2, "catalogued · RAW_WAITING"), (0, 2, "photos linked by SKU · RAW_PROCESSED"), (1, 3, "photo order"),
             (3, 4, "image model, quality gate"), (3, 2, "photos on R2 · AI_GENERATED"), (1, 2, "approved · LISTING_READY"),
@@ -329,7 +329,7 @@ def fig_sequence():
     for x, n in zip(lx, lanes):
         p.append(node(x - 82, 70, 164, 42, n, (), "focal" if n == "Operator" else "store" if n == "Airtable" else "node"))
     return figure(bottom + 30, "FIGURE 5 · ONE ITEM, FROM THE BOX TO THE SALE", p, "One item, from the box to the sale",
-                  "Thirteen exchanges between the operator, the Control Tower, Airtable, n8n, the AI gateway and the marketplace.")
+                  "Thirteen exchanges between the operator, the review app, Airtable, n8n, the AI gateway and the marketplace.")
 
 
 # ---------------------------------------------------------------- 6 · where AI is used

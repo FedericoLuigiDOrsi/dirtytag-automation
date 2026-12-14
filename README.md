@@ -11,19 +11,22 @@
 
 <p align="center"><i>Federico Luigi D'Orsi, management engineer · December 2026</i></p>
 
-<img src="assets/stats.svg" alt="Manual desk work per item from 15-25 minutes to about 90 seconds (estimate, photography excluded); about EUR 0.90 AI cost per item (estimate); 2,546 items tracked (24 Oct 2026); 169 items fixed after reading 2,545." width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="assets/stats-light.svg">
+  <img src="assets/stats-dark.svg" alt="Manual desk work per item from 15-25 minutes to about 90 seconds (estimate, photography excluded); about EUR 0.90 AI cost per item (estimate); 2,546 items tracked (24 Oct 2026); 169 items fixed after reading 2,545." width="100%">
+</picture>
 
 ## 📄 Abstract
 
 DirtyTag is a second-hand clothing business I run alone: vintage pieces bought in lots, catalogued, photographed, listed on marketplaces (Vinted first, Catawiki through CSV), sold, packed and shipped one by one. Every step used to be manual, and with one person the real bottleneck is attention, not machine capacity.
 
-This repository documents the system I designed to run it. Airtable is the single source of truth; n8n runs a set of workflows in parallel, on schedules and on webhooks; small services handle images; an internal web app, the Control Tower, is where a person reviews and approves; AI models are used only where something must be interpreted, and every decision with money attached stays with a person. The code was written with **Claude Code** under my direction.
+This repository documents the system I designed to run it. Airtable is the single source of truth; n8n runs a set of workflows in parallel, on schedules and on webhooks; small services handle images; an internal web app, the review app, is where a person reviews and approves; AI models are used only where something must be interpreted, and every decision with money attached stays with a person. The code was written with **Claude Code** under my direction.
 
 Manual desk work per item went from 15-25 minutes to about 90 seconds, at about EUR 0.90 of AI cost per item (estimates, photography excluded; details and sources in [chapter 9](docs/09-results-and-limits.md)).
 
 ## 🗺️ The system at a glance
 
-<img src="assets/fig-0-overview.svg" alt="Overview: intake feeds Airtable; n8n workflows call AI vision, AI images and deterministic code; a person approves in the Control Tower; exports go to Vinted and Catawiki; a browser extension reads views and likes." width="100%">
+<img src="assets/fig-0-overview.svg" alt="Overview: intake feeds Airtable; n8n workflows call AI vision, AI images and deterministic code; a person approves in the review app; exports go to Vinted and Catawiki; a browser extension reads views and likes." width="100%">
 
 ## 📚 Contents
 
@@ -59,4 +62,4 @@ Every workflow coordinates through Airtable, so they all run at the same time wi
 ## 🔒 About this repository
 
 > [!NOTE]
-> The production repository, the Airtable base and the Control Tower code are private. What is here describes the system as it runs, and the two workflows are real production exports: ids, hosts and credentials are replaced with placeholders (`appID_1`, `tblID_2`, `host-1.example`), and some business rules are shortened. Notes inside the workflows are in Italian, the language I work in.
+> The production repository, the Airtable base and the review app code are private. What is here describes the system as it runs, and the two workflows are real production exports: ids, hosts and credentials are replaced with placeholders (`appID_1`, `tblID_2`, `host-1.example`), and some business rules are shortened. Notes inside the workflows are in Italian, the language I work in.

@@ -1,4 +1,7 @@
-<img src="../assets/chapter-05.svg" alt="Chapter 5: Operations running in parallel" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="../assets/chapter-05-light.svg">
+  <img src="../assets/chapter-05-dark.svg" alt="Chapter 5: Operations running in parallel" width="100%">
+</picture>
 
 <sub>🏠 [Index](../README.md) · ← [4. Item lifecycle](04-item-lifecycle.md) · → [6. Where AI is used](06-ai.md)</sub>
 
@@ -15,9 +18,9 @@ At any moment several workflows are running independently. They never call each 
 | Worn photo sweep | every 15 minutes | Closes generated-photo jobs left orphaned |
 | Pricing engine | every day at 06:00 | Classifies items on sale, queues price proposals ([Appendix B](../workflows/pricing-engine)) |
 | Drive watch | every day at 07:30 | Checks that the Google Drive credential still answers |
-| Vinted export | webhook from the Control Tower | Builds the listing file for the selected SKUs, puts photos on R2, answers with a job id |
-| Catawiki export | webhook from the Control Tower | Builds the 72-column Catawiki CSV for the selected SKUs |
-| Flat-lay and worn photo orders | webhook from the Control Tower | Generates listing photos with an image model, with a quality gate |
+| Vinted export | webhook from the review app | Builds the listing file for the selected SKUs, puts photos on R2, answers with a job id |
+| Catawiki export | webhook from the review app | Builds the 72-column Catawiki CSV for the selected SKUs |
+| Flat-lay and worn photo orders | webhook from the review app | Generates listing photos with an image model, with a quality gate |
 | Photo-to-listing (sandbox) | webhook from the iPhone app | Upload, SKU reservation, catalogue draft, photo check |
 | Airtable automations | record changes | Sale → sold and to pack; return → back to the start; packing board → logistics status; photo approve and regenerate buttons |
 
@@ -27,7 +30,7 @@ At any moment several workflows are running independently. They never call each 
 
 ## One item, from the box to the sale
 
-<img src="../assets/fig-5-sequence.svg" alt="Thirteen exchanges between the operator, the Control Tower, Airtable, n8n, the AI gateway and the marketplace, from cataloguing to the recorded sale, with the daily price loop." width="100%">
+<img src="../assets/fig-5-sequence.svg" alt="Thirteen exchanges between the operator, the review app, Airtable, n8n, the AI gateway and the marketplace, from cataloguing to the recorded sale, with the daily price loop." width="100%">
 
 ## Why coordination goes through the data
 

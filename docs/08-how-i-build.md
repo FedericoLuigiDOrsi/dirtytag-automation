@@ -1,4 +1,7 @@
-<img src="../assets/chapter-08.svg" alt="Chapter 8: How I build it" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="../assets/chapter-08-light.svg">
+  <img src="../assets/chapter-08-dark.svg" alt="Chapter 8: How I build it" width="100%">
+</picture>
 
 <sub>🏠 [Index](../README.md) · ← [7. Reliability](07-reliability.md) · → [9. Results and limits](09-results-and-limits.md)</sub>
 

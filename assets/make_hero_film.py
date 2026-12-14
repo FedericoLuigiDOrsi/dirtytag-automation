@@ -12,6 +12,8 @@ so drawing and motion come from one source and the film keeps the style of the f
 The item record follows chapter 3: one family of fields per stage, each with its owner.
 Tag values are real entries of the labeller's closed vocabulary (Appendix A).
 """
+import re
+
 from make_assets import svg, STATES
 from make_diagrams import node, wire, label, text, esc, INK, RED, PAPER, WHITE, MUTED, SANS, MONO, CARD, EDGE, DARKSUB, OUT
 
@@ -74,8 +76,16 @@ def head(cap, comp):
             + mono(56, 50, "SYSTEM WRITE-UP · DECEMBER 2026", 13, PAPER, spacing=3)
             + f'<text x="52" y="112" font-family="{SANS}" font-size="60" font-weight="900" fill="{RED}" letter-spacing="2">DIRTYTAG</text>'
             + text(56, 146, "An automated operating system for second-hand resale", 19, WHITE)
-            + '<g class="cap">' + text(1144, 96, cap, 26, WHITE, "end", weight=700)
-            + mono(1144, 124, comp, 13, MUTED, "end") + "</g>")
+            + caption(cap, comp))
+
+
+def caption(cap, comp, cls="cap"):
+    return f'<g class="{cls}">' + text(1144, 96, cap, 26, WHITE, "end", weight=700) + mono(1144, 124, comp, 13, MUTED, "end") + "</g>"
+
+
+def plain(svg_part):
+    """A copy with no animation classes, for what leaves the screen at a cut."""
+    return re.sub(r' (class|data-dx|data-dy)="[^"]*"', "", svg_part)
 
 
 def rail_x(i):
@@ -153,37 +163,60 @@ def owner_mark(x, y, kind):
     return f'<rect x="{x}" y="{y}" width="9" height="9" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>'
 
 
-def record(i):
-    """The item row: every family with its owner; the family of this scene is open, its new values in red."""
-    vals, filled = {}, set()
-    for sc in SCENES[: i + 1]:
+def fields_at(j):
+    vals = {}
+    for sc in SCENES[: j + 1]:
         vals.setdefault(sc[4], {}).update(sc[5])
-        filled.add(sc[4])
+    return vals
+
+
+def layout(j):
+    """The y of every family line and of the open family's rows in scene j, and the record height."""
+    fams, rows, y = {}, {}, RY + 34
+    for fam, *_ in FAMILIES:
+        fams[fam], y = y, y + 20
+        if fam == SCENES[j][4]:
+            for k in fields_at(j)[fam]:
+                rows[k], y = y, y + 18
+    return fams, rows, y + 4 - RY
+
+
+def field_row(k, v, y, hot):
+    val = (f'<rect x="{RX+132}" y="{y+4}" width="{int(v[1:])}" height="9" fill="{RED if hot else INK}"/>' if v.startswith("#")
+           else mono(RX + 132, y + 12, v, 11, RED if hot else INK, weight=700 if hot else 400))
+    if hot:  # dx, dy: from the front photo to this value, for the tags that fly in
+        val = f'<g class="f" data-dx="{PX + 20 - (RX + 132)}" data-dy="{PY + 100 - y}">{val}</g>'
+    return mono(RX + 30, y + 12, k, 11, DARKSUB) + val
+
+
+def record(i, film=False):
+    """The item row: every family with its owner; the family of this scene is open, its new values in red.
+    In the film the families slide from where they were in the previous scene, like an accordion."""
+    vals, filled = fields_at(i), {sc[4] for sc in SCENES[: i + 1]}
     opened, new = SCENES[i][4], set(SCENES[i][5])
-    fields = vals[opened]
-    out = [f'<rect x="{RX}" y="{RY}" width="{RW}" height="{34 + 20*len(FAMILIES) + 18*len(fields) + 4}" rx="6" fill="{PAPER}"/>',
+    fams, rows, h = layout(i)
+    moving = film and i > 0
+    p_fams, p_rows, p_h = layout(i - 1) if moving else (fams, rows, h)
+    p_opened = SCENES[i - 1][4]
+    out = [f'<rect class="rbg" x="{RX}" y="{RY}" width="{RW}" height="{h}" rx="6" fill="{PAPER}"/>',
            mono(RX + 14, RY + 23, "DT-XX-0001", 15, INK, weight=700),
            '<g class="st">' + mono(RX + RW - 14, RY + 23, STATES[SCENES[i][2]], 11, RED, "end", weight=700) + "</g>"]
-    y = RY + 34
+    if moving and opened != p_opened:  # the family that closes: its rows fade where they were
+        pnew = set(SCENES[i - 1][5])
+        out.append('<g class="closing">' + plain("".join(field_row(k, v, p_rows[k], k in pnew)
+                                                          for k, v in fields_at(i - 1)[p_opened].items())) + "</g>")
     for fam, owner, kind in FAMILIES:
-        on = fam in filled
-        out.append(f'<line x1="{RX}" y1="{y}" x2="{RX+RW}" y2="{y}" stroke="{LINE}"/>' + owner_mark(RX + 14, y + 6, kind)
+        y, on = fams[fam], fam in filled
+        out.append(f'<g class="fam" data-dy="{p_fams[fam] - y}"><line x1="{RX}" y1="{y}" x2="{RX+RW}" y2="{y}" stroke="{LINE}"/>'
+                   + owner_mark(RX + 14, y + 6, kind)
                    + f'<text x="{RX+30}" y="{y+14}" font-family="{SANS}" font-size="12" font-weight="700" fill="{INK if on else IDLE}">{esc(fam)}</text>'
-                   + mono(RX + RW - 14, y + 14, owner, 10, DARKSUB if on else IDLE, "end"))
-        y += 20
+                   + mono(RX + RW - 14, y + 14, owner, 10, DARKSUB if on else IDLE, "end") + "</g>")
         if fam != opened:
             continue
-        for k, v in fields.items():
-            hot = k in new
-            out.append(mono(RX + 30, y + 12, k, 11, DARKSUB))
-            if hot:  # dx, dy: from the front photo to this value, for the tags that fly in
-                out.append(f'<g class="f" data-dx="{PX + 20 - (RX + 132)}" data-dy="{PY + 100 - y}">')
-            if v.startswith("#"):
-                out.append(f'<rect x="{RX+132}" y="{y+4}" width="{int(v[1:])}" height="9" fill="{RED if hot else INK}"/>')
-            else:
-                out.append(mono(RX + 132, y + 12, v, 11, RED if hot else INK, weight=700 if hot else 400))
-            out.append("</g>" if hot else "")
-            y += 18
+        for k, v in vals[fam].items():
+            row = field_row(k, v, rows[k], k in new)
+            fresh = moving and (opened != p_opened or k not in p_rows)  # a row that was not open before
+            out.append(f'<g class="row">{row}</g>' if fresh else row)
     return "".join(out)
 
 
@@ -208,46 +241,68 @@ def base(kind):
     return "listing" if kind in ("listing", "signals", "sold") else kind
 
 
+def extra(kind):
+    if kind != "look":
+        return ""
+    # a tag outside the vocabulary is dropped, never saved
+    return (f'<g class="x"><rect x="{NX-110}" y="{RY+150}" width="96" height="20" rx="3" fill="{INK}" stroke="{MUTED}" stroke-dasharray="3 3"/>'
+            + mono(NX - 62, RY + 164, "grunge", 11, MUTED, "middle")
+            + f'<line x1="{NX-104}" y1="{RY+160}" x2="{NX-20}" y2="{RY+160}" stroke="{RED}" stroke-width="1.5"/>'
+            + mono(NX - 62, RY + 186, "not in the list", 10, MUTED, "middle") + "</g>")
+
+
 def scene(i, film=False):
-    """The end state of scene i; for the film, the rail of the previous scene sits on top, to fade out."""
+    """The end state of scene i. In the film it also carries what the previous scene leaves behind
+    (caption, panel, actors, rail), drawn plain, to slide out while the new parts come in."""
     cap, comp, state, kind, _fam, _vals, acts = SCENES[i]
-    prev = SCENES[i - 1]
-    new_panel = "p in" if i and base(kind) != base(prev[3]) else "p"  # frame 0 is the poster: nothing hidden
-    stage = [f'<g class="{new_panel}">{panel(kind)}</g>', wire([(PX + PW, RY + 116), (RX, RY + 116)]), record(i), actors(acts)]
-    if kind == "look":  # a tag outside the vocabulary is dropped, never saved
-        stage.append(f'<g class="x"><rect x="{NX-110}" y="{RY+150}" width="96" height="20" rx="3" fill="{INK}" stroke="{MUTED}" stroke-dasharray="3 3"/>'
-                     + mono(NX - 62, RY + 164, "grunge", 11, MUTED, "middle")
-                     + f'<line x1="{NX-104}" y1="{RY+160}" x2="{NX-20}" y2="{RY+160}" stroke="{RED}" stroke-width="1.5"/>'
-                     + mono(NX - 62, RY + 186, "not in the list", 10, MUTED, "middle") + "</g>")
-    was = f'<g class="was" data-layout-allow-overlap>{rail(prev[2], dot=False)}</g>' if film and i and prev[2] != state else ""
-    body = [DEFS, head(cap, comp), '<g class="stage">', *stage, "</g>", rail(state), was]
+    prev, cut_in = SCENES[i - 1], film and i > 0
+    new_panel = cut_in and base(kind) != base(prev[3])  # frame 0 is the poster: nothing hidden
+    stage = []
+    if new_panel:
+        stage.append(f'<g class="out-p">{plain(panel(prev[3]))}</g>')
+    stage += [f'<g class="{"p in" if new_panel else "p"}">{panel(kind)}</g>', wire([(PX + PW, RY + 116), (RX, RY + 116)]),
+              record(i, film)]
+    if cut_in:
+        stage.append(f'<g class="out-a">{plain(actors(prev[6]) + extra(prev[3]))}</g>')
+    stage += [actors(acts), extra(kind)]
+    was = f'<g class="was" data-layout-allow-overlap>{rail(prev[2], dot=False)}</g>' if cut_in and prev[2] != state else ""
+    out_cap = caption(prev[0], prev[1], "out-cap") if cut_in else ""
+    body = [DEFS, head(cap, comp), out_cap, '<g class="stage">', *stage, "</g>", rail(state), was]
     out = svg(W, H, "".join(body), f"Hero film scene {i+1}", f"Scene {i+1} of the hero film: {cap}.")
     return out.replace('id="am"', f'id="am{i}"').replace("url(#am)", f"url(#am{i})").replace('id="ar"', f'id="ar{i}"').replace("url(#ar)", f"url(#ar{i})")
 
 
 def timeline(i):
-    """GSAP for scene i: everything fromTo, so the runtime can seek in both directions."""
+    """GSAP for scene i: everything fromTo, so the runtime can seek in both directions.
+    0-0.25 s the old parts slide out, 0.05-0.45 s the record folds, then the new parts come in."""
     kind, state, prev = SCENES[i][3], SCENES[i][2], SCENES[i - 1][2]
     look = kind == "look"
-    t0 = 1.3 if look else 0.9  # when the record starts to fill
+    t0 = 1.35 if look else 1.0  # when the record values are written
     steps = [] if i == 0 else [
-        '".cap", {opacity: 0, x: 16}, {opacity: 1, x: 0, duration: 0.3, ease: "power3.out"}, 0',
+        '".out-cap", {opacity: 1, x: 0}, {opacity: 0, x: -12, duration: 0.2, ease: "power2.in"}, 0',
+        '".cap", {opacity: 0, x: 16}, {opacity: 1, x: 0, duration: 0.3, ease: "power3.out"}, 0.15',
+        '".out-p", {opacity: 1, x: 0}, {opacity: 0, x: -24, duration: 0.25, ease: "power2.in"}, 0',
+        '".p.in", {opacity: 0, x: 24}, {opacity: 1, x: 0, duration: 0.35, ease: "power3.out"}, 0.2',
+        '".out-a", {opacity: 1, x: 0}, {opacity: 0, x: 40, duration: 0.25, ease: "power2.in"}, 0',
+        '".closing", {opacity: 1}, {opacity: 0, duration: 0.15, ease: "none"}, 0',
+        '".fam", {y: (k, el) => +el.dataset.dy}, {y: 0, duration: 0.4, ease: "power2.inOut"}, 0.05',
+        f'".rbg", {{attr: {{height: {layout(i - 1)[2]}}}}}, {{attr: {{height: {layout(i)[2]}}}, duration: 0.4, ease: "power2.inOut"}}, 0.05',
+        '".row", {opacity: 0}, {opacity: 1, duration: 0.25, ease: "none", stagger: 0.06}, 0.4',
     ]
     steps += [
-        '".p.in", {opacity: 0, scale: 0.97}, {opacity: 1, scale: 1, duration: 0.35, ease: "power3.out", transformOrigin: "50% 50%"}, 0.05',
         '".tag", {opacity: 0, y: -60}, {opacity: 1, y: 0, duration: 0.55, ease: "back.out(1.6)"}, 0.2',
-        '".n", {opacity: 0, x: 30}, {opacity: 1, x: 0, duration: 0.35, ease: "power3.out", stagger: 0.2}, 0.3',
-        '".w", {opacity: 0, x: 12}, {opacity: 1, x: 0, duration: 0.3, ease: "power2.out", stagger: 0.2}, 0.6',
+        '".n", {opacity: 0, x: 30}, {opacity: 1, x: 0, duration: 0.35, ease: "power3.out", stagger: 0.2}, 0.45',
+        '".w", {opacity: 0, x: 12}, {opacity: 1, x: 0, duration: 0.3, ease: "power2.out", stagger: 0.2}, 0.75',
         '".st", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "none"}, 0.5',
-        '".bar", {scaleY: 0}, {scaleY: 1, duration: 0.5, ease: "power2.out", stagger: 0.2, transformOrigin: "50% 100%"}, 0.2',
-        '".stamp", {opacity: 0, scale: 1.5}, {opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2)", transformOrigin: "50% 50%"}, 0.9',
+        '".bar", {scaleY: 0}, {scaleY: 1, duration: 0.5, ease: "power2.out", stagger: 0.2, transformOrigin: "50% 100%"}, 0.35',
+        '".stamp", {opacity: 0, scale: 1.5}, {opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2)", transformOrigin: "50% 50%"}, 1.0',
     ]
     if look:  # the frame moves from the front photo to the back, then the tags fly into the record
-        steps += ['".vf", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "none"}, 0.2',
-                  '".vf", {x: 0}, {x: 124, duration: 0.5, ease: "power2.inOut", immediateRender: false}, 0.7',
+        steps += ['".vf", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "none"}, 0.3',
+                  '".vf", {x: 0}, {x: 124, duration: 0.5, ease: "power2.inOut", immediateRender: false}, 0.75',
                   '".f", {opacity: 0, x: (k, el) => +el.dataset.dx, y: (k, el) => +el.dataset.dy}, '
                   f'{{opacity: 1, x: 0, y: 0, duration: 0.45, ease: "power2.inOut", stagger: 0.3}}, {t0}',
-                  '".x", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "none"}, 1.6',
+                  '".x", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "none"}, 1.65',
                   '".x", {opacity: 1, y: 0}, {opacity: 0.35, y: 18, duration: 0.4, ease: "power2.in", immediateRender: false}, 2.6']
     else:
         steps.append(f'".f", {{opacity: 0, x: -8}}, {{opacity: 1, x: 0, duration: 0.25, ease: "power2.out", stagger: 0.22}}, {t0}')

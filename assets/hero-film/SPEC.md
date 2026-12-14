@@ -21,9 +21,12 @@ OBJECTS: the garment as a tech-pack flat (outline and stitching, no fill); the h
          Airtable automation); the listing card; the SOLD stamp.
 LAYOUT:  title block top left, fixed; caption and components top right; item panel x 56-292;
          record x 430-720; actors x 860-1144; state rail at y 456.
-MOTION:  each scene brings in only what it adds, in this order: caption (0 s), panel (0.05 s),
-         actor nodes (0.3 s, stagger 0.2), wires (0.6 s), record values (0.9 s, stagger 0.22);
-         the previous rail fades out over the new one while the red dot slides (0.45 s).
+MOTION:  at every cut the old caption, panel and actors slide out (0-0.25 s) while the new ones
+         slide in from the same side (caption 0.15 s, panel 0.2 s, actor nodes 0.45 s, wires 0.75 s);
+         the record works like an accordion: the closing family's rows fade, the family lines slide
+         to their new place and the paper grows or shrinks with them (0.05-0.45 s), the new rows
+         fade in (0.4 s), the values are written at 1.0 s; the previous rail fades out over the new
+         one while the red dot slides (0.45 s).
          Eases: power3.out to enter, power2.inOut to move, back.out for the tag and the stamp.
          Everything is fromTo, so the runtime can seek both ways. Frame 0 is a full poster.
 SHOTS:

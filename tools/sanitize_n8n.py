@@ -17,7 +17,7 @@ import os
 import re
 import sys
 
-PUBLIC_HOSTS = {"airtable.com", "api.airtable.com", "api.apiyi.com", "img.shields.io", "www.w3.org"}
+PUBLIC_HOSTS = {"airtable.com", "api.airtable.com", "api.apiyi.com", "img.shields.io", "www.w3.org", "cdn.jsdelivr.net"}
 KEEP_TOP = ("name", "nodes", "connections")
 KEEP_NODE = ("name", "type", "typeVersion", "position", "parameters", "onError",
              "retryOnFail", "maxTries", "waitBetweenTries", "alwaysOutputData",

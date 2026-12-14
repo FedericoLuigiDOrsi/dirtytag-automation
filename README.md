@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/hero.svg" alt="DirtyTag: an automated operating system for second-hand resale. An item moves through its states, from catalogued to sold." width="100%">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-still.png">
+    <img src="assets/hero.gif" alt="DirtyTag: an automated operating system for second-hand resale. One t-shirt moves through the system: a person catalogues it, photos are linked by SKU, edited and approved by a person, the AI reads the photos and fills the semantic fields from a closed vocabulary, code writes the listing text, the item is published, a price is proposed and approved by a person, then it is sold." width="100%">
+  </picture>
 </p>
 
 <p align="center">

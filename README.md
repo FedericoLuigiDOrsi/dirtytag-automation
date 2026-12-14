@@ -24,6 +24,8 @@ This repository documents the system I designed to run it. Airtable is the singl
 
 Manual desk work per item went from 15-25 minutes to about 90 seconds, at about EUR 0.90 of AI cost per item (estimates, photography excluded; details and sources in [chapter 9](docs/09-results-and-limits.md)).
 
+The pricing engine ([appendix B](workflows/pricing-engine)) was also the subject of a master's thesis in management engineering that I co-supervised, which was awarded the highest marks.
+
 ## 🗺️ The system at a glance
 
 <img src="assets/fig-0-overview.svg" alt="Overview: intake feeds Airtable; n8n workflows call AI vision, AI images and deterministic code; a person approves in the review app; exports go to Vinted and Catawiki; a browser extension reads views and likes." width="100%">
